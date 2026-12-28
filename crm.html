@@ -87,7 +87,7 @@ const F={
 c:[['nom','Nom ou raison sociale'],['tel','Téléphone','tel'],['mail','E-mail','email'],['adr','Adresse du site'],['note','Notes (accès, postes…)','area']],
 i:[['client','Client','client'],['date','Date et heure','datetime-local'],['type','Prestation',['Dératisation','Désinsectisation','Désinfection','Guêpes et frelons']],['etat','État',['Prévue','Réalisée']],['nuis','Nuisible'],['prod','Produit biocide'],['amm','N° AMM'],['lot','N° de lot'],['qte','Quantité (g)','number'],['autres','Autres produits','area'],['obs','Constat et conseils','area']],
 s:[['client','Client','client'],['type','Type',['Devis','Contrat','Prospect']],['etat','État',['En cours','Accepté','Refusé','Terminé']],['objet','Objet'],['montant','Montant (€)','number'],['relance','Date de relance ou d’échéance','date']]};
-const TABS={o:'Cockpit',p:'Planning',c:'Clients',k:'Contrats'};
+const TABS={p:'Planning',c:'Clients',k:'Contrats',o:'Cockpit'};
 let tab='p';
 const ICONES={o:'📊',p:'📅',c:'👥',k:'📄'};
 function alertBox(t){const p=document.createElement('p');p.style.color='var(--late)';p.textContent=t;m.prepend(p);scrollTo(0,0)}
@@ -300,7 +300,7 @@ function pad(){const c=$('#sg'),x=c.getContext('2d');let on=false;
  const pos=e=>{const r=c.getBoundingClientRect();return[(e.clientX-r.left)*600/r.width,(e.clientY-r.top)*300/r.height]};
  c.onpointerdown=e=>{on=true;c.setPointerCapture(e.pointerId);x.lineWidth=4;x.lineCap='round';x.beginPath();x.moveTo(...pos(e))};
  c.onpointermove=e=>{if(on){x.lineTo(...pos(e));x.stroke()}};
- c.onpointerup=()=>{on=false;sign=c.toDataURL()}}
+ c.onpointerup=c.onpointercancel=c.onlostpointercapture=()=>{if(on){on=false;sign=c.toDataURL()}}}
 function clearSign(){$('#sg').getContext('2d').clearRect(0,0,600,300);sign=''}
 function report(id){
  const x=D.i.find(y=>y.id===id),c=D.c.find(y=>y.id===x.client)||{};
