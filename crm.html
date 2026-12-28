@@ -37,6 +37,12 @@ td{padding:4px 10px 4px 0;vertical-align:top;white-space:pre-wrap}
 .gantt th{text-align:left;padding:6px 4px;font-weight:400;overflow:hidden}.gantt th b,.gantt th small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gantt th small{color:var(--mute);font-size:11px}
 .gantt td{padding:4px 0;text-align:center;vertical-align:middle;white-space:normal}.gantt tr{border-bottom:1px solid var(--line);height:46px}.gantt thead tr{height:28px}.gantt .cur{background:rgba(242,183,5,.25)}
 .gantt i{display:block;width:10px;height:10px;margin:2px auto;border-radius:50%;border:2px solid var(--c)}.gantt i.ok{background:var(--c)}.gantt i.ret{border-color:var(--late);background:var(--late)}
+.pastilles{display:inline-flex;flex-wrap:wrap;gap:4px;vertical-align:middle;margin-top:4px}.pastilles i{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:6px;font:700 14px Barlow,sans-serif;font-style:normal;border:2px solid var(--line);color:#fff}
+i.paye{background:#1b7f4b;border-color:#1b7f4b!important}i.att{background:#c96a00;border-color:#c96a00!important}i.ret{background:#b3261e;border-color:#b3261e!important}
+#bil .pastilles i{width:38px;height:38px;font-size:20px}.vert{color:#1b7f4b;font-size:20px}@media(prefers-color-scheme:dark){.vert{color:#5fd39a}}
+.fact{border-left:10px solid var(--line)}.fact .statut{display:inline-block;margin:6px 0 0;padding:4px 10px;border-radius:6px;font-weight:700;background:var(--bg)}
+.fact.paye{border-color:#1b7f4b;background:#dff3e6}.fact.paye .statut{background:#1b7f4b;color:#fff}.fact.att{border-color:#c96a00}.fact.att .statut{background:#c96a00;color:#fff}.fact.ret{border-color:#b3261e}.fact.ret .statut{background:#b3261e;color:#fff}
+@media(prefers-color-scheme:dark){.fact.paye{background:#143524}}
 .puce{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px}
 .carte{background:var(--card);border-radius:8px;padding:10px 12px;margin:8px 0}.carte input,.carte textarea{margin-bottom:4px}.b.etat.ok{background:#1b7f4b;color:#fff}
 input[type=date]{min-width:0;min-height:46px;-webkit-appearance:none;appearance:none}
@@ -87,6 +93,13 @@ const contratDe=id=>(D.k||[]).find(x=>x.id===id);
 const fini=c=>!!c.fin&&c.fin<today();
 function factures(c){const nb=FREQ[c.freq]||1;return Array.from({length:nb},(_,i)=>{const f=c.factures?.[i]||{};
  return{titre:nb===1?'Facture annuelle':`Échéance ${i+1} sur ${nb}`,montant:(+c.montant||0)/nb,date_prevue:f.date_prevue||(c.debut?decale(c.debut,0,i*12/nb,0):''),date_envoi:f.date_envoi||'',date_encaissement:f.date_encaissement||''}})}
+const etatF=f=>f.date_encaissement?['paye','✓ Payée le '+fr(f.date_encaissement)]:f.date_envoi?['att','Envoyée, paiement attendu']:f.date_prevue&&f.date_prevue<=today()?['ret','À envoyer']:['futur','À venir'];
+const pastilles=c=>`<span class="pastilles">${factures(c).map(f=>{const[k,t]=etatF(f);return`<i class="${k}" title="${t}">${k==='paye'?'✓':k==='futur'?'':'€'}</i>`}).join('')}</span>`;
+function bilan(c){const F=factures(c),enc=F.filter(f=>f.date_encaissement).reduce((s,f)=>s+f.montant,0),n=F.filter(f=>f.date_encaissement).length;
+ return `${pastilles(c)}<p><b class="vert">${eur(enc)} payés</b> sur ${eur(c.montant)} (${n} facture${n>1?'s':''} sur ${F.length}). Reste ${eur((+c.montant||0)-enc)}.</p>`}
+function majFactures(id){const c=contratDe(id);$('#bil').innerHTML=bilan(c);factures(c).forEach((f,i)=>{const[k,t]=etatF(f),z=$('#f'+i);z.className='carte fact '+k;z.querySelector('.statut').textContent=t;
+ z.querySelector('button').textContent=k==='paye'?'Annuler le paiement':'Marquer payée aujourd’hui';delete z.querySelector('button').dataset.ok;z.querySelector('[data-c=date_encaissement]').value=f.date_encaissement})}
+function payer(b,id,i){const paye=factures(contratDe(id))[i].date_encaissement;if(paye&&!confirme(b))return;kset(id,'factures',i,'date_encaissement',paye?'':today());majFactures(id)}
 function aFaire(){const lim=decale(today(),0,0,30),a=[];
  for(const c of D.k||[]){for(const x of c.passages||[])if(x.statut!=='fait'&&x.date&&x.date<=lim)a.push({c,d:x.date,t:(x.date<today()?'Passage en retard, prévu le ':'Passage le ')+fr(x.date),late:x.date<today()});
   for(const f of factures(c))if(!f.date_encaissement){if(f.date_envoi)a.push({c,d:f.date_envoi,t:`Paiement attendu : ${eur(f.montant)}, facture envoyée le ${fr(f.date_envoi)}`});
@@ -108,16 +121,16 @@ function gantt(){const Y=new Date().getFullYear(),M=new Date().getMonth();an||=Y
 function contrats(){kid=null;const a=aFaire(),vis=(D.k||[]).filter(c=>anciens||!fini(c)).sort((a,b)=>(a.client||'').localeCompare(b.client||''));
  m.innerHTML=`<h2>Planning des passages</h2>${gantt()}<button class="b" onclick="ficheContrat()">Nouveau contrat</button>
  <h2>À faire sous 30 jours</h2>${a.length?a.map(x=>`<button class="row${x.late?' late':''}" onclick="contrat('${x.c.id}')"><b>${esc(x.c.client)}</b><small>${esc(x.t)}</small></button>`).join(''):'<p>Rien à signaler.</p>'}
- <h2>Contrats</h2>${vis.map(c=>`<button class="row" onclick="contrat('${c.id}')"><b><span class="puce" style="background:${esc(c.color)}"></span>${esc(c.client)}</b><small>${esc(c.num)}, ${eur(c.montant)} par an, ${(c.passages||[]).filter(x=>x.statut==='fait').length} passages sur ${(c.passages||[]).length}${fini(c)?', terminé':''}</small></button>`).join('')||'<p>Aucun contrat.</p>'}`}
+ <h2>Contrats</h2><p><small>Factures : <span class="pastilles"><i class="paye">✓</i></span> payée, <span class="pastilles"><i class="att">€</i></span> en attente, <span class="pastilles"><i class="ret">€</i></span> à envoyer, <span class="pastilles"><i class="futur"></i></span> à venir.</small></p>${vis.map(c=>`<button class="row" onclick="contrat('${c.id}')"><b><span class="puce" style="background:${esc(c.color)}"></span>${esc(c.client)}</b><small>${esc(c.num)}, ${eur(c.montant)} par an, ${(c.passages||[]).filter(x=>x.statut==='fait').length} passages sur ${(c.passages||[]).length}${fini(c)?', terminé':''}</small>${pastilles(c)}</button>`).join('')||'<p>Aucun contrat.</p>'}`}
 function contrat(id){const garde=kid===id?scrollY:0,c=contratDe(id);if(!c)return show('k');kid=id;const F=factures(c);
- const date=(t,v,quoi,i,champ)=>`<label>${t}<input type="date" name="d" value="${esc(v)}" onchange="kset('${id}','${quoi}',${i},'${champ}',this.value)"></label>`;
- const enc=F.filter(f=>f.date_encaissement).reduce((s,f)=>s+f.montant,0);
+ const date=(t,v,quoi,i,champ)=>`<label>${t}<input type="date" name="d" value="${esc(v)}" data-c="${champ}" onchange="kset('${id}','${quoi}',${i},'${champ}',this.value);${quoi==='factures'?`majFactures('${id}')`:''}"></label>`;
  m.innerHTML=`<button class="b alt" onclick="show('k')">‹ Contrats</button><h2><span class="puce" style="background:${esc(c.color)}"></span>${esc(c.client)}</h2><p>${esc(c.num)}<br>Du ${fr(c.debut)} au ${fr(c.fin)}, ${eur(c.montant)} par an</p>
  <button class="b alt" onclick="ficheContrat('${id}')">Modifier</button><button class="b alt" onclick="ficheContrat('${id}',true)">Renouveler</button>
+ <div id="bil">${bilan(c)}</div>
  <h2>Passages</h2>${(c.passages||[]).map((x,i)=>`<div class="carte">${date('Passage '+(i+1),x.date,'passages',i,'date')}<button class="b etat${x.statut==='fait'?' ok':' alt'}" onclick="fait('${id}',${i})">${x.statut==='fait'?'✓ Effectué':'À faire'}</button><button class="b alt" onclick="otePassage(this,'${id}',${i})">Retirer</button><textarea name="cr" rows="2" placeholder="Compte-rendu ou remarque" onchange="kset('${id}','passages',${i},'cr',this.value)">${esc(x.cr)}</textarea></div>`).join('')}
  <button class="b" onclick="ajoutePassage('${id}')">Ajouter un passage</button>
- <h2>Facturation</h2><p>Encaissé : <b>${eur(enc)}</b>. Reste : <b>${eur((+c.montant||0)-enc)}</b>.</p>
- ${F.map((f,i)=>`<div class="carte"><b>${f.titre} : ${eur(f.montant)}</b>${date('Date prévue',f.date_prevue,'factures',i,'date_prevue')}${date('Facture envoyée le',f.date_envoi,'factures',i,'date_envoi')}${date('Encaissée le',f.date_encaissement,'factures',i,'date_encaissement')}</div>`).join('')}
+ <h2>Facturation</h2>
+ ${F.map((f,i)=>`<div class="carte fact ${etatF(f)[0]}" id="f${i}"><b>${f.titre} : ${eur(f.montant)}</b><div class="statut">${etatF(f)[1]}</div><button class="b alt" onclick="payer(this,'${id}',${i})">${f.date_encaissement?'Annuler le paiement':'Marquer payée aujourd’hui'}</button>${date('Date prévue',f.date_prevue,'factures',i,'date_prevue')}${date('Facture envoyée le',f.date_envoi,'factures',i,'date_envoi')}${date('Encaissée le',f.date_encaissement,'factures',i,'date_encaissement')}</div>`).join('')}
  <button class="b alt" onclick="otContrat(this,'${id}')">Supprimer le contrat</button>`;scrollTo(0,garde)}
 function kset(id,quoi,i,champ,v){const c=contratDe(id);c[quoi]||=[];for(let n=0;n<=i;n++)c[quoi][n]||={};c[quoi][i][champ]=v;c.modifie=true;save()}
 function fait(id,i){const x=contratDe(id).passages[i];kset(id,'passages',i,'statut',x.statut==='fait'?'prevu':'fait');contrat(id)}
