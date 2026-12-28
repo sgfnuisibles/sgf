@@ -69,7 +69,7 @@ function show(t){tab=t;pas=null;adding=false;moving=null;
  if(t==='p'){const due=D.s.filter(x=>x.etat==='En cours'&&x.relance&&x.relance<=today());
   const a=[...D.i].sort((a,b)=>a.date.localeCompare(b.date));
   m.innerHTML=add('i','Nouvelle intervention')+agendaHTML()+(due.length?'<h2>Relances à faire</h2>'+list('s',due):'')+'<h2>À venir</h2>'+list('i',a.filter(x=>x.etat==='Prévue'),'Aucune intervention prévue.')+'<h2>Réalisées</h2>'+list('i',a.filter(x=>x.etat!=='Prévue').reverse(),'Aucune pour le moment.')}
- if(t==='c')m.innerHTML=add('c','Nouveau client')+`<button class="b alt" onclick="ancienne()">Reprendre l’ancienne appli</button>`+list('c',[...D.c].sort((a,b)=>a.nom.localeCompare(b.nom)),'Ajoutez votre premier client.');
+ if(t==='c')m.innerHTML=add('c','Nouveau client')+`<button class="b alt" onclick="ancienne()">Reprendre l’ancienne appli</button><button class="b alt" onclick="sauvegardes()">Sauvegarde</button>`+list('c',[...D.c].sort((a,b)=>a.nom.localeCompare(b.nom)),'Ajoutez votre premier client.');
  if(t==='s')m.innerHTML=add('s','Nouveau suivi')+list('s',D.s,'Ajoutez un devis, un contrat ou un prospect.');
  scrollTo(0,0)}
 let AG=null,agMsg='';
@@ -418,6 +418,21 @@ async function reprendre(btn){const mail=$('#oem').value.trim(),pw=$('#opw').val
   const tous=N.c.flatMap(c=>c.postes||[]),n=(a,f)=>a.filter(f).length,ligne=(t,a,b)=>`<tr><td>${t}</td><td>${a}</td><td>${b}</td></tr>`;
   m.innerHTML=`<h2>Bilan de la reprise</h2><table>${ligne('','<b>Ancienne</b>','<b>Reprise</b>')}${ligne('Plans',pl.length,n(N.c.flatMap(c=>c.plans||[]),l=>l.id.includes('old-l')&&!l.id.endsWith('old-l0')))}${ligne('Postes',po.length,n(tous,p=>p.id.startsWith('old-p')))}${ligne('Passages',pa.length,n(N.c.flatMap(c=>c.passages||[]),x=>x.id.startsWith('old-s')))}${ligne('Relevés',res.length,n(tous.flatMap(p=>p.releves),r=>r.id?.startsWith('old-r')))}${ligne('Contrats',co.length,n(N.s,x=>x.id.startsWith('old-k')))}</table>`+(rates?`<p>${rates} image(s) n’ont pas pu être reprises.</p>`:'')+`<p>${dirty?'L’envoi en ligne n’est pas terminé : gardez l’appli ouverte avec du réseau.':'Tout est enregistré en ligne.'}</p><button class="b" onclick="show('c')">Voir les clients</button>`;scrollTo(0,0)}
  catch(e){console.error(e);ancienne('La reprise a échoué : '+esc(e.message)+'. Vous pouvez la relancer.')}}
+function sauvegardes(msg){const d=mem('crm-sauvegarde');
+ m.innerHTML=`<h2>Sauvegarde</h2><p>${msg||''}</p><p>Dernière sauvegarde créée sur cet appareil : ${d?fr(d):'aucune'}.</p><p>Le fichier contient vos clients, plans, postes, passages, photos, signatures, interventions et suivis. Il contient des données clients : rangez-le en lieu sûr.</p><button class="b" onclick="sauver()">Créer une sauvegarde</button><div id="svz"></div><label>Restaurer depuis un fichier (ajoute seulement ce qui manque)<input type="file" accept=".json,application/json" onchange="restaurer(this)"></label><button class="b alt" onclick="show('c')">Retour</button>`;scrollTo(0,0)}
+function sauver(){const data=new Blob([JSON.stringify({appli:'sgf-crm',version:1,date:today(),D})],{type:'application/json'}),filename=`sauvegarde-sgf-${today()}.json`,z=$('#svz');
+ const postes=D.c.flatMap(c=>c.postes||[]).length,passages=D.c.flatMap(c=>c.passages||[]).length;
+ z.innerHTML=`<p><b>Fichier prêt :</b> ${D.c.length} clients, ${postes} postes, ${passages} passages, ${(data.size/1048576).toFixed(1).replace('.',',')} Mo.</p>`;
+ const file=new File([data],filename,{type:'application/json'}),fait=()=>mem('crm-sauvegarde',today());
+ if(navigator.canShare&&navigator.canShare({files:[file]})){const b=document.createElement('button');b.className='b';b.textContent='Envoyer ou enregistrer';b.onclick=()=>navigator.share({files:[file]}).then(fait).catch(()=>{});z.append(b)}
+ const a=document.createElement('a');a.className='b alt';a.style.display='inline-block';a.href=URL.createObjectURL(data);a.download=filename;a.textContent='Télécharger';a.onclick=fait;z.append(a)}
+function fusion(ici,fichier){let n=0;for(const o of fichier||[]){const x=ici.find(y=>y.id===o.id);if(!x){ici.push(o);n++;continue}
+ for(const k of ['plans','postes','passages','releves'])if(o[k])n+=fusion(x[k]||=[],o[k])}return n}
+async function restaurer(el){const f=el.files[0];if(!f)return;
+ try{const j=JSON.parse(await f.text());if(j.appli!=='sgf-crm'||!Array.isArray(j.D?.c))throw new Error('format');
+  const N=JSON.parse(JSON.stringify(D)),n=fusion(N.c,j.D.c)+fusion(N.i,j.D.i)+fusion(N.s,j.D.s);
+  if(n){D=N;save()}sauvegardes(n?`${n} élément(s) restauré(s).`:'Rien à ajouter : tout est déjà présent.')}
+ catch(e){console.error(e);sauvegardes('Ce fichier n’est pas une sauvegarde SGF valide.')}}
 addEventListener('online',sync);setInterval(sync,30000);
 boot();
 </script></body></html>
