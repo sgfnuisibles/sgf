@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="fr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SGF CRM">
 <title>SGF CRM</title>
 <meta name="claude:search" content="CRM d’essai pour une entreprise de dératisation, désinsectisation et désinfection. Clients, planning, fiches d’intervention avec photos et signature, devis, contrats et relances.">
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Semi+Condensed:wght@700&display=swap" rel="stylesheet">
@@ -33,7 +34,7 @@ td{padding:4px 10px 4px 0;vertical-align:top;white-space:pre-wrap}
 .pin{width:38px;height:38px;font-size:20px;line-height:1;background:#fff;border:4px solid #f2b705}.pin.done{background:#fff;border-color:#1b7f4b}.pin.hit{background:#fff;border-color:#b3261e}.pin sup{position:absolute;right:-8px;top:-8px;background:#14261f;color:#fff;border-radius:8px;padding:2px 5px;font-size:11px}#gh{background:#1565c0}
 @media print{header,nav,.b{display:none}body,.row{background:#fff;color:#000}td{color:#000}}
 </style></head><body>
-<header><h1>SGF Nuisibles</h1><small id="st">Version bêta</small></header><main id="m"></main><nav id="n"></nav>
+<header><h1>SGF Nuisibles</h1><small id="st">Version bêta</small> <small id="off"></small></header><main id="m"></main><nav id="n"></nav>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -303,10 +304,17 @@ async function pull(){const n=edits,R={};for(const t of TB){const{data,error}=aw
  if(edits!==n)return;D=N;const S=await rows();TB.forEach(t=>base[t]=Object.fromEntries(S[t].map(r=>[r.id,JSON.stringify(r)])));await persist();status('Enregistré en ligne')}
 function loginForm(msg){$('#n').innerHTML='';m.innerHTML=`<h2>Connexion</h2><p>${msg||''}</p><label>E-mail<input id="em" type="email" autocomplete="username"></label><label>Mot de passe<input id="pw" type="password" autocomplete="current-password"></label><button class="b" onclick="login()">Se connecter</button>`}
 async function login(){const{error}=await sb.auth.signInWithPassword({email:$('#em').value.trim(),password:$('#pw').value});if(error)loginForm('Connexion refusée. Vérifiez l’e-mail, le mot de passe et le réseau.');else boot()}
-async function boot(){const{data}=await sb.auth.getSession();if(!data.session){loginForm();return}
- uid=data.session.user.id;status('Chargement…');const saved=await kv(uid).catch(()=>null);if(saved){D=saved.D;base=saved.base;dirty=saved.dirty}
- show('p');
- try{if(dirty)await sync();if(!dirty){await pull();if(!m.querySelector('[name]'))show(tab)}}catch(e){console.error(e);status('Hors ligne : données de cet appareil')}}
+const mem=(k,v)=>{try{return v===undefined?localStorage.getItem(k):localStorage.setItem(k,v)}catch(e){return null}};
+async function local(){const saved=await kv(uid).catch(()=>null);if(saved){D=saved.D;base=saved.base;dirty=saved.dirty}show('p')}
+async function boot(){uid=mem('crm-uid');const connu=!!uid;
+ if(connu){await local();status(navigator.onLine?'Chargement…':'Hors ligne : données de cet appareil')}
+ const{data,error}=await sb.auth.getSession();
+ if(!data.session){if(connu&&(!navigator.onLine||error?.name==='AuthRetryableFetchError')){status('Hors ligne : données de cet appareil');return}uid=null;loginForm();return}
+ const autre=uid!==data.session.user.id;uid=data.session.user.id;mem('crm-uid',uid);if(autre)await local();
+ try{if(dirty)await sync();if(!dirty){await pull();if(!pas&&!adding&&!moving&&!m.querySelector('[name]'))show(tab)}}catch(e){console.error(e);status('Hors ligne : données de cet appareil')}}
+addEventListener('offline',()=>status('Hors ligne : données de cet appareil'));
+if('serviceWorker'in navigator){navigator.serviceWorker.register('crm-sw.js',{scope:'./crm.html'}).then(async r=>{const w=r.installing||r.waiting||r.active;
+ const ok=()=>{if(w.state==='activated')$('#off').textContent='· prête sans réseau'};w.addEventListener('statechange',ok);ok();navigator.storage?.persist?.()}).catch(()=>{$('#off').textContent='· sans réseau indisponible'})}
 addEventListener('online',sync);setInterval(sync,30000);
 boot();
 </script></body></html>
