@@ -437,7 +437,7 @@ function boiteEnvoi(c,x,data,filename){$('#pdfbox')?.remove();const zone=documen
  const mailto=()=>`mailto:${encodeURIComponent(champ.value.trim()).replace('%40','@')}?subject=${encodeURIComponent(sujet)}&body=${encodeURIComponent(texte)}`;
  if(partage){aide.textContent='PDF joint : choisissez Mail, puis collez l’adresse dans « À » (copiée pour vous).';
   bouton('✉️ Envoyer avec le PDF joint','gros',()=>{const a=champ.value.trim();if(a)navigator.clipboard?.writeText(a).catch(()=>{});
-   navigator.share({files:[file],title:sujet,text:texte}).catch(e=>{if(e.name!=='AbortError')alertBox('Partage impossible : '+e.message)})});
+   navigator.share({files:[file],title:sujet,text:sujet+'\n\n'+texte}).catch(e=>{if(e.name!=='AbortError')alertBox('Partage impossible : '+e.message)})});
   bouton('Enregistrer le PDF','b alt',()=>navigator.share({files:[file]}).catch(()=>{}))}
  const l=lien('✉️ Destinataire rempli, PDF à joindre','#');l.onclick=()=>{l.href=mailto()};
  lien('Ouvrir le PDF',url,filename);m.prepend(zone);scrollTo(0,0)}
