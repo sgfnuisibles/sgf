@@ -43,6 +43,10 @@ i.paye{background:#1b7f4b;border-color:#1b7f4b!important}i.att{background:#c96a0
 .fact{border-left:10px solid var(--line)}.fact .statut{display:inline-block;margin:6px 0 0;padding:4px 10px;border-radius:6px;font-weight:700;background:var(--bg)}
 .fact.paye{border-color:#1b7f4b;background:#dff3e6}.fact.paye .statut{background:#1b7f4b;color:#fff}.fact.att{border-color:#c96a00}.fact.att .statut{background:#c96a00;color:#fff}.fact.ret{border-color:#b3261e}.fact.ret .statut{background:#b3261e;color:#fff}
 @media(prefers-color-scheme:dark){.fact.paye{background:#143524}}
+.tuiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}.tuile{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:2px;background:var(--card);color:var(--ink);border:0;border-top:5px solid var(--line);border-radius:8px;padding:10px;font:inherit;min-width:0}
+.tuile small,.tuile span{color:var(--mute);font-size:13px;line-height:1.25}.tuile b{font:700 28px 'Barlow Semi Condensed',sans-serif}
+.tuile.vertT{border-color:#1b7f4b}.tuile.orangeT{border-color:#c96a00}.tuile.rougeT{border-color:#b3261e}.tuile.rougeT b{color:var(--late)}
+.barres{display:flex;align-items:flex-end;gap:3px;background:var(--card);border-radius:8px;padding:10px 6px}.barres div{flex:1;min-width:0;text-align:center}.barres i{display:block;background:#1b7f4b;border-radius:3px 3px 0 0;min-height:2px}.barres small{display:block;font-size:10px}.barres span{font-size:12px;color:var(--mute)}
 .puce{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px}
 .carte{background:var(--card);border-radius:8px;padding:10px 12px;margin:8px 0}.carte input,.carte textarea{margin-bottom:4px}.b.etat.ok{background:#1b7f4b;color:#fff}
 input[type=date]{min-width:0;min-height:46px;-webkit-appearance:none;appearance:none}
@@ -67,7 +71,7 @@ const F={
 c:[['nom','Nom ou raison sociale'],['tel','Téléphone','tel'],['mail','E-mail','email'],['adr','Adresse du site'],['note','Notes (accès, postes…)','area']],
 i:[['client','Client','client'],['date','Date et heure','datetime-local'],['type','Prestation',['Dératisation','Désinsectisation','Désinfection','Guêpes et frelons']],['etat','État',['Prévue','Réalisée']],['nuis','Nuisible'],['prod','Produit biocide'],['amm','N° AMM'],['lot','N° de lot'],['qte','Quantité (g)','number'],['autres','Autres produits','area'],['obs','Constat et conseils','area']],
 s:[['client','Client','client'],['type','Type',['Devis','Contrat','Prospect']],['etat','État',['En cours','Accepté','Refusé','Terminé']],['objet','Objet'],['montant','Montant (€)','number'],['relance','Date de relance ou d’échéance','date']]};
-const TABS={p:'Planning',c:'Clients',k:'Contrats'};
+const TABS={o:'Cockpit',p:'Planning',c:'Clients',k:'Contrats'};
 let tab='p';
 function alertBox(t){const p=document.createElement('p');p.style.color='var(--late)';p.textContent=t;m.prepend(p);scrollTo(0,0)}
 const name=id=>D.c.find(x=>x.id===id)?.nom||'Client supprimé';
@@ -84,6 +88,7 @@ function show(t){tab=t;pas=null;adding=false;moving=null;
   m.innerHTML=add('i','Nouvelle intervention')+agendaHTML()+'<h2>À venir</h2>'+list('i',a.filter(x=>x.etat==='Prévue'),'Aucune intervention prévue.')+'<h2>Réalisées</h2>'+list('i',a.filter(x=>x.etat!=='Prévue').reverse(),'Aucune pour le moment.')}
  if(t==='c')m.innerHTML=add('c','Nouveau client')+`<button class="b alt" onclick="ancienne()">Reprendre l’ancienne appli</button><button class="b alt" onclick="sauvegardes()">Sauvegarde</button>`+list('c',[...D.c].sort((a,b)=>a.nom.localeCompare(b.nom)),'Ajoutez votre premier client.');
  if(t==='k')contrats();
+ if(t==='o')cockpit();
  scrollTo(0,0)}
 const FREQ={annuel:1,semestriel:2,trimestriel:4,mensuel:12},COULEURS=['#1D9E75','#378ADD','#7F77DD','#D85A30','#BA7517','#0F6E56','#E24B4A'];
 let an=null,anciens=false,kid=null;
@@ -153,6 +158,34 @@ function garderContrat(id,renouv,color){const v={};m.querySelectorAll('[name]').
  if(id&&!renouv){Object.assign(o,v,{modifie:true});if(save())contrat(id);return}
  const passages=renouv?(o.passages||[]).filter(x=>x.date).map(x=>({date:decale(x.date,1,0,0),statut:'prevu',cr:''})):Array.from({length:nbp},(_,i)=>({date:decale(v.debut,0,0,Math.round(i*365/nbp)),statut:'prevu',cr:''}));
  const c={id:Date.now().toString(36),...v,color,passages,factures:[],modifie:true};D.k.push(c);if(save())contrat(c.id)}
+let ck=null;
+function cockpit(){const Y=+today().slice(0,4);ck||=Y;const K=D.k||[],F=K.flatMap(c=>factures(c).map(f=>({...f,c}))),P=K.flatMap(c=>(c.passages||[]).filter(x=>x.date).map(x=>({...x,c})));
+ const somme=a=>a.reduce((s,f)=>s+f.montant,0),paye=y=>F.filter(f=>f.date_encaissement.startsWith(y+'-')),enc=somme(paye(ck)),avant=somme(paye(ck-1));
+ const att=F.filter(f=>etatF(f)[0]==='att'),env=F.filter(f=>etatF(f)[0]==='ret'),actifs=K.filter(c=>(!c.debut||c.debut<=today())&&!fini(c));
+ const an_=P.filter(x=>x.date.startsWith(ck+'-')),faits=an_.filter(x=>x.statut==='fait').length,retard=P.filter(x=>x.statut!=='fait'&&x.date<today()).length;
+ const delais=F.filter(f=>f.date_envoi&&f.date_encaissement).map(f=>(new Date(f.date_encaissement)-new Date(f.date_envoi))/864e5).filter(j=>j>=0),delai=delais.length?Math.round(delais.reduce((a,b)=>a+b,0)/delais.length):null;
+ const rond=n=>Math.round(n).toLocaleString('fr-FR')+' €';
+ const mois=[...Array(12).keys()].map(i=>somme(paye(ck).filter(f=>+f.date_encaissement.slice(5,7)===i+1))),max=Math.max(...mois,1);
+ const limite=decale(today(),0,0,90),depuis=decale(today(),0,0,-90);
+ const renouv=K.filter(c=>c.fin&&c.fin<=limite&&c.fin>=depuis&&!K.some(x=>x!==c&&x.client===c.client&&x.fin>c.fin)).sort((a,b)=>a.fin.localeCompare(b.fin));
+ const postes=[];for(const c of D.c)for(const p of c.postes||[]){const r=last({releves:(p.releves||[]).filter(r=>r.etat&&r.etat!=='Photo seule')});if(!r)continue;
+  if(['Consommé','Manquant','Capture','Présence d’insectes'].includes(r.etat)||+r.conso>=50)postes.push({c,p,r})}
+ const par={};for(const x of postes)(par[x.c.id]||={c:x.c,l:[]}).l.push(x);
+ const tuile=(t,v,s,k='',go="show('k')")=>`<button class="tuile ${k}" onclick="${go}"><small>${t}</small><b>${v}</b><span>${s}</span></button>`;
+ const annees=[...new Set([Y,Y-1,...F.map(f=>+f.date_encaissement.slice(0,4)).filter(Boolean)])].sort();
+ m.innerHTML=`<h2>Cockpit</h2><div class="ans">${annees.map(y=>`<button class="b${y===ck?'':' alt'}" onclick="ck=${y};show('o')">${y}</button>`).join('')}</div>
+ <div class="tuiles">${tuile('Encaissé en '+ck,rond(enc),avant?`${ck-1} : ${rond(avant)}`:'Sur vos contrats','vertT')}
+ ${tuile('Contrats en cours',rond(somme(actifs.map(c=>({montant:+c.montant||0})))),`${actifs.length} contrat${actifs.length>1?'s':''}, montant annuel`)}
+ ${tuile('Paiements attendus',rond(somme(att)),`${att.length} facture${att.length>1?'s':''} envoyée${att.length>1?'s':''}`,att.length?'orangeT':'')}
+ ${tuile('À facturer',rond(somme(env)),`${env.length} facture${env.length>1?'s':''} à envoyer`,env.length?'rougeT':'')}
+ ${tuile('Passages '+ck,`${faits} / ${an_.length}`,an_.length?Math.round(faits*100/an_.length)+' % effectués':'Aucun prévu')}
+ ${tuile('Passages en retard',retard,retard?'À planifier ou à cocher':'Tout est à jour',retard?'rougeT':'vertT')}
+ ${tuile('Délai de paiement',delai===null?'–':delai+' j','Moyenne, de l’envoi à l’encaissement')}
+ ${tuile('Clients',D.c.length,`${D.c.flatMap(c=>c.postes||[]).length} postes installés`,'',"show('c')")}</div>
+ <h2>Encaissements par mois, ${ck}</h2><div class="barres">${mois.map((v,i)=>`<div><small>${v?Math.round(v):''}</small><i style="height:${Math.round(v*110/max)}px"></i><span>${'JFMAMJJASOND'[i]}</span></div>`).join('')}</div>
+ <h2>Contrats à renouveler</h2>${renouv.length?renouv.map(c=>`<button class="row${fini(c)?' late':''}" onclick="contrat('${c.id}')"><b>${esc(c.client)}</b><small>${fini(c)?'Terminé le':'Se termine le'} ${fr(c.fin)}, ${eur(c.montant)} par an</small></button>`).join(''):'<p>Aucun dans les 90 jours.</p>'}
+ <h2>Postes à surveiller</h2>${Object.values(par).map(({c,l})=>`<button class="row" onclick="zoom=1;plan('${c.id}')"><b>${esc(c.nom)} : ${l.length} poste${l.length>1?'s':''}</b><small>${l.slice(0,6).map(({p,r})=>`n°${p.n} ${esc(r.etat.toLowerCase())}${r.conso?' '+esc(r.conso)+' %':''}`).join(', ')}${l.length>6?'…':''}</small></button>`).join('')||'<p>Aucun poste consommé, manquant ou avec capture au dernier relevé.</p>'}
+ <p><small>Les montants viennent des contrats suivis dans cette appli. Les interventions ponctuelles et les factures Abby n’y sont pas.</small></p>`}
 let AG=null,agMsg='';
 const heure=t=>new Date(t).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
 const jour=t=>t.length===10?t:new Date(t).toLocaleDateString('sv');
