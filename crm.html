@@ -32,6 +32,14 @@ td{padding:4px 10px 4px 0;vertical-align:top;white-space:pre-wrap}
 .bar{display:flex;flex-wrap:wrap}.bar .b{flex:1;min-height:52px}.row{min-height:60px}
 .pin.done{background:#1b7f4b;color:#fff}
 .pin{width:38px;height:38px;font-size:20px;line-height:1;background:#fff;border:4px solid #f2b705}.pin.done{background:#fff;border-color:#1b7f4b}.pin.hit{background:#fff;border-color:#b3261e}.pin sup{position:absolute;right:-8px;top:-8px;background:#14261f;color:#fff;border-radius:8px;padding:2px 5px;font-size:11px}#gh{background:#1565c0}
+.ans{display:flex;flex-wrap:wrap}.ans .b{margin:4px 6px 4px 0}
+.gantt{width:100%;table-layout:fixed;border-collapse:collapse;background:var(--card);font-size:12px}.gantt thead th{width:34%}
+.gantt th{text-align:left;padding:6px 4px;font-weight:400;overflow:hidden}.gantt th b,.gantt th small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gantt th small{color:var(--mute);font-size:11px}
+.gantt td{padding:4px 0;text-align:center;vertical-align:middle;white-space:normal}.gantt tr{border-bottom:1px solid var(--line);height:46px}.gantt thead tr{height:28px}.gantt .cur{background:rgba(242,183,5,.25)}
+.gantt i{display:block;width:10px;height:10px;margin:2px auto;border-radius:50%;border:2px solid var(--c)}.gantt i.ok{background:var(--c)}.gantt i.ret{border-color:var(--late);background:var(--late)}
+.puce{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px}
+.carte{background:var(--card);border-radius:8px;padding:10px 12px;margin:8px 0}.carte input,.carte textarea{margin-bottom:4px}.b.etat.ok{background:#1b7f4b;color:#fff}
+input[type=date]{min-width:0;min-height:46px;-webkit-appearance:none;appearance:none}
 .mois{display:flex;align-items:center;justify-content:space-between;text-transform:capitalize}.mois .b{margin:0;min-width:56px;font-size:22px}
 .cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;margin:8px 0;text-align:center}
 .j{display:flex;flex-direction:column;align-items:stretch;gap:2px;min-height:64px;padding:3px 1px;background:var(--card);color:var(--ink);border:2px solid transparent;border-radius:6px;font:13px Barlow,sans-serif;overflow:hidden}
@@ -44,7 +52,7 @@ td{padding:4px 10px 4px 0;vertical-align:top;white-space:pre-wrap}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>
-let D={c:[],i:[],s:[]};
+let D={c:[],i:[],s:[],k:[]};
 const $=s=>document.querySelector(s),m=$('#m');
 const esc=v=>String(v??'').replace(/[&<>"]/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[x]));
 const fr=d=>d?d.split('T')[0].split('-').reverse().join('/')+(d.includes('T')?' à '+d.split('T')[1]:''):'';
@@ -53,7 +61,7 @@ const F={
 c:[['nom','Nom ou raison sociale'],['tel','Téléphone','tel'],['mail','E-mail','email'],['adr','Adresse du site'],['note','Notes (accès, postes…)','area']],
 i:[['client','Client','client'],['date','Date et heure','datetime-local'],['type','Prestation',['Dératisation','Désinsectisation','Désinfection','Guêpes et frelons']],['etat','État',['Prévue','Réalisée']],['nuis','Nuisible'],['prod','Produit biocide'],['amm','N° AMM'],['lot','N° de lot'],['qte','Quantité (g)','number'],['autres','Autres produits','area'],['obs','Constat et conseils','area']],
 s:[['client','Client','client'],['type','Type',['Devis','Contrat','Prospect']],['etat','État',['En cours','Accepté','Refusé','Terminé']],['objet','Objet'],['montant','Montant (€)','number'],['relance','Date de relance ou d’échéance','date']]};
-const TABS={p:'Planning',c:'Clients',s:'Suivi'};
+const TABS={p:'Planning',c:'Clients',k:'Contrats'};
 let tab='p';
 function alertBox(t){const p=document.createElement('p');p.style.color='var(--late)';p.textContent=t;m.prepend(p);scrollTo(0,0)}
 const name=id=>D.c.find(x=>x.id===id)?.nom||'Client supprimé';
@@ -66,12 +74,72 @@ const list=(k,a,vide)=>a.length?a.map(x=>row(k,x)).join(''):`<p>${vide}</p>`;
 const add=(k,l)=>`<button class="b" onclick="edit('${k}')">${l}</button>`;
 function show(t){tab=t;pas=null;adding=false;moving=null;
  $('#n').innerHTML=Object.entries(TABS).map(([k,v])=>`<button class="${k===t?'on':''}" onclick="show('${k}')">${v}</button>`).join('');
- if(t==='p'){const due=D.s.filter(x=>x.etat==='En cours'&&x.relance&&x.relance<=today());
-  const a=[...D.i].sort((a,b)=>a.date.localeCompare(b.date));
-  m.innerHTML=add('i','Nouvelle intervention')+agendaHTML()+(due.length?'<h2>Relances à faire</h2>'+list('s',due):'')+'<h2>À venir</h2>'+list('i',a.filter(x=>x.etat==='Prévue'),'Aucune intervention prévue.')+'<h2>Réalisées</h2>'+list('i',a.filter(x=>x.etat!=='Prévue').reverse(),'Aucune pour le moment.')}
+ if(t==='p'){const a=[...D.i].sort((a,b)=>a.date.localeCompare(b.date));
+  m.innerHTML=add('i','Nouvelle intervention')+agendaHTML()+'<h2>À venir</h2>'+list('i',a.filter(x=>x.etat==='Prévue'),'Aucune intervention prévue.')+'<h2>Réalisées</h2>'+list('i',a.filter(x=>x.etat!=='Prévue').reverse(),'Aucune pour le moment.')}
  if(t==='c')m.innerHTML=add('c','Nouveau client')+`<button class="b alt" onclick="ancienne()">Reprendre l’ancienne appli</button><button class="b alt" onclick="sauvegardes()">Sauvegarde</button>`+list('c',[...D.c].sort((a,b)=>a.nom.localeCompare(b.nom)),'Ajoutez votre premier client.');
- if(t==='s')m.innerHTML=add('s','Nouveau suivi')+list('s',D.s,'Ajoutez un devis, un contrat ou un prospect.');
+ if(t==='k')contrats();
  scrollTo(0,0)}
+const FREQ={annuel:1,semestriel:2,trimestriel:4,mensuel:12},COULEURS=['#1D9E75','#378ADD','#7F77DD','#D85A30','#BA7517','#0F6E56','#E24B4A'];
+let an=null,anciens=false,kid=null;
+const eur=n=>(+n||0).toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2})+' €';
+const decale=(d,ans,mo,j)=>{const x=new Date(d+'T12:00');x.setFullYear(x.getFullYear()+ans,x.getMonth()+mo,x.getDate()+j);return iso(x)};
+const contratDe=id=>(D.k||[]).find(x=>x.id===id);
+const fini=c=>!!c.fin&&c.fin<today();
+function factures(c){const nb=FREQ[c.freq]||1;return Array.from({length:nb},(_,i)=>{const f=c.factures?.[i]||{};
+ return{titre:nb===1?'Facture annuelle':`Échéance ${i+1} sur ${nb}`,montant:(+c.montant||0)/nb,date_prevue:f.date_prevue||(c.debut?decale(c.debut,0,i*12/nb,0):''),date_envoi:f.date_envoi||'',date_encaissement:f.date_encaissement||''}})}
+function aFaire(){const lim=decale(today(),0,0,30),a=[];
+ for(const c of D.k||[]){for(const x of c.passages||[])if(x.statut!=='fait'&&x.date&&x.date<=lim)a.push({c,d:x.date,t:(x.date<today()?'Passage en retard, prévu le ':'Passage le ')+fr(x.date),late:x.date<today()});
+  for(const f of factures(c))if(!f.date_encaissement){if(f.date_envoi)a.push({c,d:f.date_envoi,t:`Paiement attendu : ${eur(f.montant)}, facture envoyée le ${fr(f.date_envoi)}`});
+   else if(f.date_prevue&&f.date_prevue<=lim)a.push({c,d:f.date_prevue,t:`Facture à envoyer : ${eur(f.montant)}, prévue le ${fr(f.date_prevue)}`,late:f.date_prevue<today()})}}
+ return a.sort((x,y)=>x.d.localeCompare(y.d))}
+function gantt(){const Y=new Date().getFullYear(),M=new Date().getMonth();an||=Y;
+ const ans=[...new Set([Y-1,Y,Y+1,...(D.k||[]).flatMap(c=>(c.passages||[]).map(x=>+x.date.slice(0,4)).filter(Boolean))])].sort();
+ const actif=c=>(!c.debut||c.debut<=an+'-12-31')&&(!c.fin||c.fin>=an+'-01-01'),dans=(c,mo)=>(c.passages||[]).filter(x=>x.date.startsWith(an+'-'+String(mo+1).padStart(2,'0')));
+ const L=(D.k||[]).filter(c=>(actif(c)||dans0(c))&&(anciens||an<Y||!fini(c))).sort((a,b)=>(a.client||'').localeCompare(b.client||'')||(a.debut||'').localeCompare(b.debut||''));
+ function dans0(c){return (c.passages||[]).some(x=>x.date.startsWith(an+'-'))}
+ const mois=[...Array(12).keys()],cur=mo=>mo===M&&an===Y?' class="cur"':'';
+ const lignes=L.map(c=>`<tr onclick="contrat('${c.id}')"><th><b>${esc(c.client)}</b><small>${esc(c.num)}</small></th>${mois.map(mo=>`<td${cur(mo)}>${dans(c,mo).map(x=>`<i class="${x.statut==='fait'?'ok':x.date<today()?'ret':''}" style="--c:${esc(c.color)}"></i>`).join('')}</td>`).join('')}</tr>`).join('');
+ const total=mois.map(mo=>`<td${cur(mo)}>${L.reduce((n,c)=>n+dans(c,mo).length,0)||''}</td>`).join('');
+ const nb=(D.k||[]).filter(fini).length;
+ return `<div class="ans">${ans.map(y=>`<button class="b${y===an?'':' alt'}" onclick="an=${y};show('k')">${y}</button>`).join('')}</div>
+ <table class="gantt"><thead><tr><th>Client</th>${mois.map(mo=>`<td${cur(mo)}>${'JFMAMJJASOND'[mo]}</td>`).join('')}</tr></thead><tbody>${lignes||'<tr><th colspan="13">Aucun passage cette année.</th></tr>'}<tr><th><small>Passages par mois</small></th>${total}</tr></tbody></table>
+ <p><small>Point plein : effectué. Point vide : à faire. Point rouge : en retard. Touchez une ligne pour ouvrir le contrat.</small></p>
+ ${nb?`<button class="b alt" onclick="anciens=!anciens;show('k')">${anciens?'Masquer':'Afficher'} les contrats terminés (${nb})</button>`:''}`}
+function contrats(){kid=null;const a=aFaire(),vis=(D.k||[]).filter(c=>anciens||!fini(c)).sort((a,b)=>(a.client||'').localeCompare(b.client||''));
+ m.innerHTML=`<h2>Planning des passages</h2>${gantt()}<button class="b" onclick="ficheContrat()">Nouveau contrat</button>
+ <h2>À faire sous 30 jours</h2>${a.length?a.map(x=>`<button class="row${x.late?' late':''}" onclick="contrat('${x.c.id}')"><b>${esc(x.c.client)}</b><small>${esc(x.t)}</small></button>`).join(''):'<p>Rien à signaler.</p>'}
+ <h2>Contrats</h2>${vis.map(c=>`<button class="row" onclick="contrat('${c.id}')"><b><span class="puce" style="background:${esc(c.color)}"></span>${esc(c.client)}</b><small>${esc(c.num)}, ${eur(c.montant)} par an, ${(c.passages||[]).filter(x=>x.statut==='fait').length} passages sur ${(c.passages||[]).length}${fini(c)?', terminé':''}</small></button>`).join('')||'<p>Aucun contrat.</p>'}`}
+function contrat(id){const garde=kid===id?scrollY:0,c=contratDe(id);if(!c)return show('k');kid=id;const F=factures(c);
+ const date=(t,v,quoi,i,champ)=>`<label>${t}<input type="date" name="d" value="${esc(v)}" onchange="kset('${id}','${quoi}',${i},'${champ}',this.value)"></label>`;
+ const enc=F.filter(f=>f.date_encaissement).reduce((s,f)=>s+f.montant,0);
+ m.innerHTML=`<button class="b alt" onclick="show('k')">‹ Contrats</button><h2><span class="puce" style="background:${esc(c.color)}"></span>${esc(c.client)}</h2><p>${esc(c.num)}<br>Du ${fr(c.debut)} au ${fr(c.fin)}, ${eur(c.montant)} par an</p>
+ <button class="b alt" onclick="ficheContrat('${id}')">Modifier</button><button class="b alt" onclick="ficheContrat('${id}',true)">Renouveler</button>
+ <h2>Passages</h2>${(c.passages||[]).map((x,i)=>`<div class="carte">${date('Passage '+(i+1),x.date,'passages',i,'date')}<button class="b etat${x.statut==='fait'?' ok':' alt'}" onclick="fait('${id}',${i})">${x.statut==='fait'?'✓ Effectué':'À faire'}</button><button class="b alt" onclick="otePassage(this,'${id}',${i})">Retirer</button><textarea name="cr" rows="2" placeholder="Compte-rendu ou remarque" onchange="kset('${id}','passages',${i},'cr',this.value)">${esc(x.cr)}</textarea></div>`).join('')}
+ <button class="b" onclick="ajoutePassage('${id}')">Ajouter un passage</button>
+ <h2>Facturation</h2><p>Encaissé : <b>${eur(enc)}</b>. Reste : <b>${eur((+c.montant||0)-enc)}</b>.</p>
+ ${F.map((f,i)=>`<div class="carte"><b>${f.titre} : ${eur(f.montant)}</b>${date('Date prévue',f.date_prevue,'factures',i,'date_prevue')}${date('Facture envoyée le',f.date_envoi,'factures',i,'date_envoi')}${date('Encaissée le',f.date_encaissement,'factures',i,'date_encaissement')}</div>`).join('')}
+ <button class="b alt" onclick="otContrat(this,'${id}')">Supprimer le contrat</button>`;scrollTo(0,garde)}
+function kset(id,quoi,i,champ,v){const c=contratDe(id);c[quoi]||=[];for(let n=0;n<=i;n++)c[quoi][n]||={};c[quoi][i][champ]=v;c.modifie=true;save()}
+function fait(id,i){const x=contratDe(id).passages[i];kset(id,'passages',i,'statut',x.statut==='fait'?'prevu':'fait');contrat(id)}
+function ajoutePassage(id){const c=contratDe(id);c.passages=[...(c.passages||[]),{date:'',statut:'prevu',cr:''}];c.modifie=true;save();contrat(id)}
+const confirme=b=>{if(b.dataset.ok)return true;b.dataset.ok=1;b.textContent='Toucher encore pour confirmer';return false};
+function otePassage(b,id,i){if(!confirme(b))return;const c=contratDe(id);c.passages.splice(i,1);c.modifie=true;save();contrat(id)}
+function otContrat(b,id){if(!confirme(b))return;D.k=D.k.filter(x=>x.id!==id);save();show('k')}
+function ficheContrat(id,renouv){const o=contratDe(id)||{};let c={...o};kid=null;
+ if(renouv){const base=(o.num||'').replace(/-R\d+$/,''),n=D.k.filter(x=>(x.num||'').startsWith(base+'-R')).length,debut=o.fin?decale(o.fin,0,0,1):today();c={...o,num:base+'-R'+(n+1),debut,fin:decale(debut,1,0,-1)}}
+ c.color||=COULEURS[(D.k||[]).length%COULEURS.length];c.freq||='annuel';
+ const champ=(k,l,t,extra='')=>`<label>${l}<input name="${k}" type="${t}" value="${esc(c[k]??'')}" ${extra}></label>`;
+ m.innerHTML=`<h2>${renouv?'Renouveler le contrat':id?'Modifier le contrat':'Nouveau contrat'}</h2>${champ('client','Client','text','list="lc"')}<datalist id="lc">${D.c.map(x=>`<option value="${esc(x.nom)}">`).join('')}</datalist>${champ('num','Numéro de contrat','text')}${champ('debut','Début','date')}${champ('fin','Fin','date')}${champ('montant','Montant annuel (€)','number','step="0.01" inputmode="decimal"')}
+ <label>Facturation<select name="freq">${Object.keys(FREQ).map(f=>`<option${f===c.freq?' selected':''}>${f}</option>`).join('')}</select></label>
+ ${id?'':champ('nbp','Nombre de passages (dates réparties, modifiables ensuite)','number','min="0" max="52" inputmode="numeric"')}
+ ${renouv?'<p>Les passages de l’ancien contrat sont repris un an plus tard. L’ancien contrat reste tel quel.</p>':''}
+ <button class="b" onclick="garderContrat('${id||''}',${!!renouv},'${c.color}')">Enregistrer</button><button class="b alt" onclick="${id?`contrat('${id}')`:"show('k')"}">Annuler</button>`;scrollTo(0,0)}
+function garderContrat(id,renouv,color){const v={};m.querySelectorAll('[name]').forEach(e=>v[e.name]=e.value.trim());
+ if(!v.client||!v.debut){alertBox('Indiquez au moins le client et la date de début.');return}
+ v.fin||=decale(v.debut,1,0,-1);const nbp=Math.min(52,+v.nbp||0);delete v.nbp;const o=contratDe(id);D.k||=[];
+ if(id&&!renouv){Object.assign(o,v,{modifie:true});if(save())contrat(id);return}
+ const passages=renouv?(o.passages||[]).filter(x=>x.date).map(x=>({date:decale(x.date,1,0,0),statut:'prevu',cr:''})):Array.from({length:nbp},(_,i)=>({date:decale(v.debut,0,0,Math.round(i*365/nbp)),statut:'prevu',cr:''}));
+ const c={id:Date.now().toString(36),...v,color,passages,factures:[],modifie:true};D.k.push(c);if(save())contrat(c.id)}
 let AG=null,agMsg='';
 const heure=t=>new Date(t).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
 const jour=t=>t.length===10?t:new Date(t).toLocaleDateString('sv');
@@ -320,7 +388,7 @@ async function pdf(cid,id){try{
 }catch(e){console.error(e);alertBox('Le PDF n’a pas pu être créé : '+e.message)}}
 const sb=supabase.createClient('https://nkyledbsgkezkdsemfrz.supabase.co','sb_publishable_vULGGbqTVZL0XlPoNSXi2w_bW9WyC16');
 let uid=null,base={},dirty=false,busy=false;
-const TB=['clients','plans','postes','passages','releves','interventions','suivi'],BK='crm-fichiers';
+const TB=['clients','plans','postes','passages','releves','interventions','suivi','contrats'],BK='crm-fichiers';
 const status=t=>$('#st').textContent=t;
 const idb=new Promise((ok,ko)=>{const r=indexedDB.open('sgfcrm',1);r.onupgradeneeded=()=>r.result.createObjectStore('k');r.onsuccess=()=>ok(r.result);r.onerror=ko});
 const kv=async(k,v)=>{const db=await idb;return new Promise((ok,ko)=>{const t=db.transaction('k','readwrite'),o=t.objectStore('k'),q=v===undefined?o.get(k):o.put(v,k);t.oncomplete=()=>ok(q.result);t.onerror=ko})};
@@ -344,6 +412,7 @@ async function rows(){const R=Object.fromEntries(TB.map(t=>[t,[]])),ids=new Set(
  for(const i of D.i.filter(i=>ids.has(i.client))){const ph=[];for(const f of i.photos||[])ph.push(await up(f));
   R.interventions.push({...pick(i,'id date type etat nuis prod amm lot qte autres obs'),client_id:i.client,photos:ph,signature_path:await up(i.sign)})}
  for(const x of D.s.filter(x=>ids.has(x.client)))R.suivi.push({...pick(x,'id type etat objet montant relance'),client_id:x.client});
+ for(const x of D.k||[])R.contrats.push({...pick(x,'id num client color debut fin montant freq'),passages:x.passages||[],factures:x.factures||[],modifie:!!x.modifie});
  return R}
 async function sync(){if(busy||!dirty||!uid)return;busy=true;const n=edits;status('Enregistrement…');
  try{const R=await rows();
@@ -356,7 +425,7 @@ async function sync(){if(busy||!dirty||!uid)return;busy=true;const n=edits;statu
 async function pull(){const n=edits,R={};for(const t of TB){const{data,error}=await sb.from('crm_'+t).select('*').limit(1000);if(error)throw error;R[t]=data.map(r=>{delete r.owner;delete r.created_at;for(const k in r)if(r[k]===null)r[k]='';return r})}
  const cache={},keep=(p,d)=>{if(p&&d)cache[p]=d};
  for(const c of D.c){for(const l of c.plans||[])if(l.path)keep(l.path,l.img)}
- const img=p=>down(p,cache),imgs=a=>Promise.all((a||[]).map(img)),N={c:[],i:[],s:[]};
+ const img=p=>down(p,cache),imgs=a=>Promise.all((a||[]).map(img)),N={c:[],i:[],s:[],k:R.contrats};
  for(const c of R.clients){const mine=t=>R[t].filter(r=>r.client_id===c.id),o={...c,plans:[],postes:[],passages:[]};
   for(const l of mine('plans'))o.plans.push({id:l.id,nom:l.nom,path:l.image_path,img:await img(l.image_path)});
   if(!o.plans.length)delete o.plans;
@@ -396,6 +465,7 @@ async function reprendre(btn){const mail=$('#oem').value.trim(),pw=$('#opw').val
   const{error}=await old.auth.signInWithPassword({email:mail,password:pw});if(error)return ancienne('Connexion à l’ancienne appli refusée. Vérifiez l’e-mail et le mot de passe.');
   const lire=async t=>{const{data,error}=await old.from(t).select('*').order('id').limit(1000);if(error)throw error;return data};
   const[cl,pl,po,pa,res,co]=await Promise.all(['clients','plans','postes','passages','resultats_postes','contrats'].map(lire));
+  const[cs,sp]=await Promise.all(['contrats_suivi','suivi_passages'].map(lire));
   const N=JSON.parse(JSON.stringify(D));let rates=0;const image=async u=>{try{return await enData(u)}catch(e){rates++;return''}};
   const norm=t=>(t||'').trim().toLowerCase();
   for(const o of cl){let c=N.c.find(c=>c.id==='old-c'+o.id||norm(c.nom)===norm(o.nom));
@@ -417,12 +487,19 @@ async function reprendre(btn){const mail=$('#oem').value.trim(),pw=$('#opw').val
    c.postes.sort((a,b)=>a.n-b.n)}
   for(const k of co){const c=N.c.find(c=>c.id==='old-c'+k.client_id||norm(c.nom)===norm(cl.find(o=>o.id===k.client_id)?.nom));
    if(c&&!N.s.some(x=>x.id==='old-k'+k.id))N.s.push({id:'old-k'+k.id,client:c.id,type:'Contrat',etat:k.statut==='actif'?'En cours':'Terminé',objet:[k.num_contrat,k.nom,k.frequence].filter(Boolean).join(', '),montant:String(k.montant_annuel??''),relance:k.date_fin||''})}
+  N.k||=[];
+  for(const o of cs){const i=N.k.findIndex(x=>x.id==='old-cs'+o.id);if(i>=0&&N.k[i].modifie)continue;
+   const s=sp.find(s=>s.contrat_id===o.id)||{};
+   const k={id:'old-cs'+o.id,num:o.num_contrat||'',client:o.client||'',color:o.color||'#1D9E75',debut:o.debut||'',fin:o.fin||'',montant:o.montant_annuel??'',freq:o.freq_paiement||'annuel',modifie:false,
+    passages:(o.passages||[]).map((d,n)=>{const x=s.passages?.['p'+n]||{};return{date:x.date||d||'',statut:x.statut||'prevu',cr:x.cr||''}}),
+    factures:Array.from({length:FREQ[o.freq_paiement]||1},(_,n)=>{const f=s.factures?.['f'+n]||{};return{date_prevue:f.date_prevue||'',date_envoi:f.date_envoi||'',date_encaissement:f.date_encaissement||''}})};
+   if(i>=0)N.k[i]=k;else N.k.push(k)}
   await old.auth.signOut({scope:'local'});D=N;dirty=true;edits++;await persist();await sync();
   const tous=N.c.flatMap(c=>c.postes||[]),n=(a,f)=>a.filter(f).length,ligne=(t,a,b)=>`<tr><td>${t}</td><td>${a}</td><td>${b}</td></tr>`;
-  m.innerHTML=`<h2>Bilan de la reprise</h2><table>${ligne('','<b>Ancienne</b>','<b>Reprise</b>')}${ligne('Plans',pl.length,n(N.c.flatMap(c=>c.plans||[]),l=>l.id.includes('old-l')&&!l.id.endsWith('old-l0')))}${ligne('Postes',po.length,n(tous,p=>p.id.startsWith('old-p')))}${ligne('Passages',pa.length,n(N.c.flatMap(c=>c.passages||[]),x=>x.id.startsWith('old-s')))}${ligne('Relevés',res.length,n(tous.flatMap(p=>p.releves),r=>r.id?.startsWith('old-r')))}${ligne('Photos de postes',po.filter(q=>q.photo_url).length,n(tous,p=>p.id.startsWith('old-p')&&p.releves.some(r=>r.photos?.length)))}${ligne('Contrats',co.length,n(N.s,x=>x.id.startsWith('old-k')))}</table>`+(rates?`<p>${rates} image(s) n’ont pas pu être reprises.</p>`:'')+`<p>${dirty?'L’envoi en ligne n’est pas terminé : gardez l’appli ouverte avec du réseau.':'Tout est enregistré en ligne.'}</p><button class="b" onclick="show('c')">Voir les clients</button>`;scrollTo(0,0)}
+  m.innerHTML=`<h2>Bilan de la reprise</h2><table>${ligne('','<b>Ancienne</b>','<b>Reprise</b>')}${ligne('Plans',pl.length,n(N.c.flatMap(c=>c.plans||[]),l=>l.id.includes('old-l')&&!l.id.endsWith('old-l0')))}${ligne('Postes',po.length,n(tous,p=>p.id.startsWith('old-p')))}${ligne('Passages',pa.length,n(N.c.flatMap(c=>c.passages||[]),x=>x.id.startsWith('old-s')))}${ligne('Relevés',res.length,n(tous.flatMap(p=>p.releves),r=>r.id?.startsWith('old-r')))}${ligne('Photos de postes',po.filter(q=>q.photo_url).length,n(tous,p=>p.id.startsWith('old-p')&&p.releves.some(r=>r.photos?.length)))}${ligne('Contrats',cs.length,n(N.k,k=>k.id.startsWith('old-cs')))}</table>`+(rates?`<p>${rates} image(s) n’ont pas pu être reprises.</p>`:'')+`<p>${dirty?'L’envoi en ligne n’est pas terminé : gardez l’appli ouverte avec du réseau.':'Tout est enregistré en ligne.'}</p><button class="b" onclick="show('c')">Voir les clients</button>`;scrollTo(0,0)}
  catch(e){console.error(e);ancienne('La reprise a échoué : '+esc(e.message)+'. Vous pouvez la relancer.')}}
 function sauvegardes(msg){const d=mem('crm-sauvegarde');
- m.innerHTML=`<h2>Sauvegarde</h2><p>${msg||''}</p><p>Dernière sauvegarde créée sur cet appareil : ${d?fr(d):'aucune'}.</p><p>Le fichier contient vos clients, plans, postes, passages, photos, signatures, interventions et suivis. Il contient des données clients : rangez-le en lieu sûr.</p><button class="b" onclick="sauver()">Créer une sauvegarde</button><div id="svz"></div><label>Restaurer depuis un fichier (ajoute seulement ce qui manque)<input type="file" accept=".json,application/json" onchange="restaurer(this)"></label><button class="b alt" onclick="show('c')">Retour</button>`;scrollTo(0,0)}
+ m.innerHTML=`<h2>Sauvegarde</h2><p>${msg||''}</p><p>Dernière sauvegarde créée sur cet appareil : ${d?fr(d):'aucune'}.</p><p>Le fichier contient vos clients, plans, postes, passages, photos, signatures, interventions et contrats. Il contient des données clients : rangez-le en lieu sûr.</p><button class="b" onclick="sauver()">Créer une sauvegarde</button><div id="svz"></div><label>Restaurer depuis un fichier (ajoute seulement ce qui manque)<input type="file" accept=".json,application/json" onchange="restaurer(this)"></label><button class="b alt" onclick="show('c')">Retour</button>`;scrollTo(0,0)}
 function sauver(){const data=new Blob([JSON.stringify({appli:'sgf-crm',version:1,date:today(),D})],{type:'application/json'}),filename=`sauvegarde-sgf-${today()}.json`,z=$('#svz');
  const postes=D.c.flatMap(c=>c.postes||[]).length,passages=D.c.flatMap(c=>c.passages||[]).length;
  z.innerHTML=`<p><b>Fichier prêt :</b> ${D.c.length} clients, ${postes} postes, ${passages} passages, ${(data.size/1048576).toFixed(1).replace('.',',')} Mo.</p>`;
@@ -433,7 +510,7 @@ function fusion(ici,fichier){let n=0;for(const o of fichier||[]){const x=ici.fin
  for(const k of ['plans','postes','passages','releves'])if(o[k])n+=fusion(x[k]||=[],o[k])}return n}
 async function restaurer(el){const f=el.files[0];if(!f)return;
  try{const j=JSON.parse(await f.text());if(j.appli!=='sgf-crm'||!Array.isArray(j.D?.c))throw new Error('format');
-  const N=JSON.parse(JSON.stringify(D)),n=fusion(N.c,j.D.c)+fusion(N.i,j.D.i)+fusion(N.s,j.D.s);
+  const N=JSON.parse(JSON.stringify(D)),n=fusion(N.c,j.D.c)+fusion(N.i,j.D.i)+fusion(N.s,j.D.s)+fusion(N.k||=[],j.D.k);
   if(n){D=N;save()}sauvegardes(n?`${n} élément(s) restauré(s).`:'Rien à ajouter : tout est déjà présent.')}
  catch(e){console.error(e);sauvegardes('Ce fichier n’est pas une sauvegarde SGF valide.')}}
 addEventListener('online',sync);setInterval(sync,30000);
