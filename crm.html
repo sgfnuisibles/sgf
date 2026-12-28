@@ -247,11 +247,12 @@ async function pdf(cid,id){try{
  if(x.sign){if(y+34>282)page('Signature');y+=4;T('Signature du client : '+(x.signataire||''),14,y,9,INK,1);d.addImage(x.sign,'PNG',14,y+3,56,28)}
  const N=d.getNumberOfPages();for(let i=1;i<=N;i++){d.setPage(i);d.setFillColor(...RED);d.rect(0,287,210,10,'F');T('SGF Nuisibles  |  Stop Guêpes-Frelons et Nuisibles  |  contact@sgfnuisibles.fr',14,293,7.5,[255,255,255]);T(`Page ${i} / ${N}`,196,293,7.5,[255,255,255],0,{align:'right'})}
  const data=d.output('blob'),filename=`rapport-SGF-${c.nom.replace(/[^\p{L}\p{N}]+/gu,'-')}-${x.date}.pdf`;
+ $('#pdfbox')?.remove();const zone=document.createElement('div');zone.id='pdfbox';zone.innerHTML='<p><b>Le PDF est prêt.</b></p>';
  const file=new File([data],filename,{type:'application/pdf'});
- if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file]})}catch(e){if(e.name!=='AbortError')alertBox('Touchez à nouveau pour partager le PDF.')}return}
- const dl=window.claude&&await claude.use('downloads');
- if(dl)await dl.save({filename,data});else{const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=filename;a.click()}
-}catch(e){console.error(e);alertBox('Le PDF n’a pas été enregistré. Réessayez.')}}
+ if(navigator.canShare&&navigator.canShare({files:[file]})){const sh=document.createElement('button');sh.className='b';sh.textContent='Envoyer ou enregistrer';sh.onclick=()=>navigator.share({files:[file]}).catch(e=>{if(e.name!=='AbortError')alertBox('Partage impossible : '+e.message)});zone.append(sh)}
+ const lien=document.createElement('a');lien.className='b alt';lien.style.display='inline-block';lien.href=URL.createObjectURL(data);lien.download=filename;lien.textContent='Ouvrir le PDF';zone.append(lien);
+ m.prepend(zone);scrollTo(0,0)
+}catch(e){console.error(e);alertBox('Le PDF n’a pas pu être créé : '+e.message)}}
 const sb=supabase.createClient('https://nkyledbsgkezkdsemfrz.supabase.co','sb_publishable_vULGGbqTVZL0XlPoNSXi2w_bW9WyC16');
 let uid=null,base={},dirty=false,busy=false;
 const TB=['clients','plans','postes','passages','releves','interventions','suivi'],BK='crm-fichiers';
