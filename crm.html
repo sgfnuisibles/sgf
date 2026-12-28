@@ -86,12 +86,12 @@ function agendaHTML(){choisi||=today();mois||=choisi.slice(0,7);const J=parJour(
   cases+=`<button class="j${k.slice(0,7)!==mois?' hors':''}${k===today()?' auj':''}${k===choisi?' sel':''}" onclick="choisir('${k}')" aria-label="${fr(k)}, ${l.length} rendez-vous"><span>${d.getDate()}</span>${l.slice(0,2).map(({e})=>`<i>${esc(e.titre)}</i>`).join('')}${l.length>2?`<small>+${l.length-2}</small>`:''}</button>`}}while(d.getMonth()===mo-1);
  const liste=(J[choisi]||[]).map(({e,i})=>`<button class="row" onclick="rdv(${i})"><b>${e.debut.length===10?'Journée':heure(e.debut)} ${esc(e.titre)}</b><small>${esc(e.lieu)}</small></button>`).join('');
  return `<div id="ag"><h2>Mon agenda</h2>${agMsg?`<p>${esc(agMsg)}</p>`:''}<div class="mois"><button class="b alt" onclick="autreMois(-1)" aria-label="Mois précédent">‹</button><b>${new Date(an,mo-1,1).toLocaleDateString('fr-FR',{month:'long',year:'numeric'})}</b><button class="b alt" onclick="autreMois(1)" aria-label="Mois suivant">›</button></div><div class="cal">${cases}</div>
- <p><b>${new Date(choisi+'T12:00').toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'})}</b></p>${liste||'<p>Aucun rendez-vous ce jour.</p>'}
+ <p><b>${new Date(choisi+'T12:00').toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'})}</b></p>${liste||'<p>Aucun rendez-vous ce jour.</p>'}${(J[choisi]||[]).length>1?`<button class="b" onclick="tournee('${choisi}')">Optimiser la tournée</button>`:''}
  <p><small>${AG?'Mis à jour le '+new Date(AG.maj).toLocaleString('fr-FR'):'Agenda pas encore chargé.'}</small></p><button class="b alt" onclick="choisir(today())">Aujourd’hui</button><button class="b alt" onclick="majAgenda()">Actualiser l’agenda</button></div><h2>Interventions</h2>`}
 const majVue=()=>{const z=$('#ag');if(!z)return;const t=document.createElement('template');t.innerHTML=agendaHTML();z.replaceWith(t.content.firstChild)};
 function choisir(k){choisi=k;mois=k.slice(0,7);majVue()}
 function autreMois(n){const[a,b]=mois.split('-').map(Number);mois=iso(new Date(a,b-1+n,1,12)).slice(0,7);choisi=mois===today().slice(0,7)?today():mois+'-01';majVue()}
-const redessine=()=>{if(tab==='p'&&!pas&&!adding&&!moving&&!m.querySelector('[name]')&&$('#n').innerHTML&&m.querySelector('h2')?.textContent!=='Détail du rendez-vous'&&!$('#pl'))show('p')};
+const redessine=()=>{if(tab==='p'&&!pas&&!adding&&!moving&&!m.querySelector('[name]')&&$('#n').innerHTML&&m.querySelector('h2')?.textContent!=='Détail du rendez-vous'&&!m.querySelector('h2')?.textContent.startsWith('Tournée')&&!$('#pl'))show('p')};
 async function majAgenda(){const manque={secret:'Lien du calendrier introuvable dans Supabase (CRM_ICAL_URL).',lien:'Le lien du calendrier est refusé. Vérifiez le secret CRM_ICAL_URL.',lecture:'Le calendrier n’a pas pu être lu.'};
  try{const{data,error}=await sb.functions.invoke('crm-agenda');if(error)throw error;
   if(data.error)agMsg=manque[data.error]||'Agenda indisponible.';else{AG={events:data.events,maj:Date.now()};agMsg='';await kv('agenda-'+uid,AG)}}
@@ -99,6 +99,37 @@ async function majAgenda(){const manque={secret:'Lien du calendrier introuvable 
  redessine()}
 function rdv(i){const e=AG.events[i];
  m.innerHTML=`<h2>Détail du rendez-vous</h2><p><b>${esc(e.titre)}</b><br>${e.debut.length===10?fr(e.debut):new Date(e.debut).toLocaleString('fr-FR',{dateStyle:'full',timeStyle:'short'})}</p><p>${esc(e.lieu)}</p><p style="white-space:pre-wrap">${esc(e.notes)}</p>`+(e.lieu?[['Google Maps','https://www.google.com/maps/dir/?api=1&destination='],['Waze','https://waze.com/ul?navigate=yes&q=']].map(([n,u])=>`<a class="b" style="display:inline-block;text-decoration:none" href="${u}${encodeURIComponent(e.lieu)}" target="_blank" rel="noopener">${n}</a>`).join(''):'<p>Aucune adresse dans ce rendez-vous.</p>')+`<button class="b alt" onclick="show('p')">Retour</button>`;scrollTo(0,0)}
+const DEPART='215 Montée des Pierres, 38730 Chélieu',KM=0.636;
+const json=async u=>{const r=await fetch(u);if(!r.ok)throw new Error('service');return r.json()};
+async function situer(a){const f=(await json('https://data.geopf.fr/geocodage/search?limit=1&q='+encodeURIComponent(a.replace(/\s+/g,' ').trim().slice(0,190)))).features[0];
+ return f&&f.properties.score>=0.4?{adr:a,trouve:f.properties.label,xy:f.geometry.coordinates.join(',')}:null}
+function ordres(a){return a.length<2?[a]:a.flatMap((x,i)=>ordres([...a.slice(0,i),...a.slice(i+1)]).map(o=>[x,...o]))}
+let T=null;
+async function tournee(k){
+ const titre=`<h2>Tournée du ${fr(k)}</h2>`,retour=`<button class="b alt" onclick="show('p')">Retour</button>`;
+ const dire=t=>{m.innerHTML=titre+`<p>${t}</p>`+retour;scrollTo(0,0)};dire('Calcul en cours…');
+ try{const jourK=(parJour()[k]||[]).map(o=>o.e),pts=[],hors=[];
+  const dep=await situer(DEPART);if(!dep)return dire('Adresse de départ introuvable.');
+  for(const e of jourK){const p=e.lieu&&await situer(e.lieu);if(p)pts.push({...p,e});else hors.push(e)}
+  if(!pts.length)return dire('Aucune adresse reconnue dans les rendez-vous de ce jour.');
+  if(pts.length>8)return dire('Plus de 8 adresses ce jour : le calcul est limité à 8.');
+  const R=await json(`https://router.project-osrm.org/table/v1/driving/${[dep,...pts].map(p=>p.xy).join(';')}?annotations=duration,distance`);
+  const somme=(o,M)=>{const c=[0,...o,0];let t=0;for(let i=1;i<c.length;i++){const v=M[c[i-1]][c[i]];if(v===null)throw new Error('trajet');t+=v}return t};
+  const bilan=o=>({o,s:somme(o,R.durations),d:somme(o,R.distances)});
+  const idx=pts.map((_,i)=>i+1),court=ordres(idx).map(bilan).sort((a,b)=>a.s-b.s)[0],horaire=bilan(idx);
+  T={k,dep,pts,hors,R,court,horaire};voirTournee(court.s<horaire.s-60?'horaire':'court')}
+ catch(e){console.error(e);dire(navigator.onLine?'Le service de calcul d’itinéraire ne répond pas. Réessayez dans un moment.':'Le calcul de la tournée demande du réseau.')}}
+function voirTournee(choix){const{k,dep,pts,hors,R,court,horaire}=T,B=choix==='court'?court:horaire;
+ const min=s=>s<3600?Math.round(s/60)+' min':Math.floor(s/3600)+' h '+String(Math.round(s%3600/60)).padStart(2,'0'),km=d=>(d/1000).toFixed(1).replace('.',','),eur=d=>(d/1000*KM).toFixed(2).replace('.',',')+' €';
+ const chaine=[0,...B.o,0],etapes=chaine.slice(1).map((n,i)=>({n,d:R.distances[chaine[i]][n],s:R.durations[chaine[i]][n]}));
+ const lien=(n,u,txt)=>`<a class="b alt" style="display:inline-block;text-decoration:none" href="${u}${encodeURIComponent(n?pts[n-1].adr:dep.adr)}" target="_blank" rel="noopener">${txt}</a>`;
+ const tout='https://www.google.com/maps/dir/?api=1&travelmode=driving&origin='+encodeURIComponent(dep.adr)+'&destination='+encodeURIComponent(dep.adr)+'&waypoints='+encodeURIComponent(B.o.map(n=>pts[n-1].adr).join('|'));
+ const differe=court.s<horaire.s-60;
+ m.innerHTML=`<h2>Tournée du ${fr(k)}</h2>`+(differe?`<p>Le trajet le plus court ne suit pas l’ordre de vos horaires. Il ferait gagner ${min(horaire.s-court.s)} et ${km(horaire.d-court.d)} km : vérifiez avec vos clients avant de changer.</p><div class="bar"><button class="b${choix==='horaire'?'':' alt'}" onclick="voirTournee('horaire')">Selon les horaires</button><button class="b${choix==='court'?'':' alt'}" onclick="voirTournee('court')">Le plus court</button></div>`:'<p>L’ordre de vos horaires est aussi le plus court.</p>')+
+ `<p><b>${km(B.d)} km, ${min(B.s)} de route, ${eur(B.d)}</b><br>Départ et retour : ${esc(dep.trouve)}</p><a class="b" style="display:inline-block;text-decoration:none" href="${tout}" target="_blank" rel="noopener">Toute la tournée dans Google Maps</a>`+
+ etapes.map((t,i)=>{const p=t.n&&pts[t.n-1];return `<div class="row"><b>${p?`${i+1}. ${p.e.debut.length===10?'Journée':heure(p.e.debut)} ${esc(p.e.titre)}`:'Retour à Chélieu'}</b><small>${p?esc(p.trouve)+'. ':''}${km(t.d)} km, ${min(t.s)}</small>${lien(t.n,'https://www.google.com/maps/dir/?api=1&destination=','Google Maps')} ${lien(t.n,'https://waze.com/ul?navigate=yes&q=','Waze')}</div>`}).join('')+
+ `<h2>Frais kilométriques</h2><table>${etapes.map((t,i)=>`<tr><td>${t.n?'Étape '+(i+1):'Retour'}</td><td>${km(t.d)} km</td><td>${eur(t.d)}</td></tr>`).join('')}<tr><td><b>Total</b></td><td><b>${km(B.d)} km</b></td><td><b>${eur(B.d)}</b></td></tr></table><p><small>Barème 0,636 €/km (Berlingo 5 CV). Distances estimées, sans le trafic en direct.</small></p>`+
+ (hors.length?`<p><b>Non inclus, adresse absente ou non reconnue :</b> ${hors.map(e=>esc(e.titre)).join(', ')}</p>`:'')+`<button class="b alt" onclick="show('p')">Retour</button>`;scrollTo(0,0)}
 function field([k,l,t],v){
  let h;
  if(t==='client')h=`<select name="${k}">${D.c.map(c=>`<option value="${c.id}"${c.id===v?' selected':''}>${esc(c.nom)}</option>`).join('')}</select>`;
