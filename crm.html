@@ -60,6 +60,7 @@ nav button i{display:block;font-style:normal;font-size:22px;line-height:1.2}nav 
 .barre{position:fixed;left:0;right:0;bottom:calc(64px + env(safe-area-inset-bottom,0px));display:flex;gap:10px;padding:10px 14px;background:var(--bg);border-top:1px solid var(--line);z-index:15}
 .barre>*{flex:1;min-height:56px;margin:0;border-radius:10px;font:700 18px Barlow,sans-serif;display:flex;align-items:center;justify-content:center}.barre .photo{border:2px solid var(--ink);background:var(--card)}.barre .photo input{position:absolute;width:1px;height:1px;opacity:0}.barre .ok{flex:2;border:0;background:var(--hot);color:#14261f}
 #bulle{position:fixed;left:14px;right:14px;top:calc(100px + env(safe-area-inset-top,0px));background:#1b7f4b;color:#fff;border-radius:10px;padding:14px;text-align:center;font-weight:700;z-index:30;pointer-events:none}
+.b.copie{display:block;width:100%;min-height:56px;margin:8px 0}
 .b.alt.suppr{color:var(--late);border-color:var(--late)}
 .lp{display:flex;align-items:stretch;gap:8px;margin-bottom:6px}.lp .row{flex:1;min-width:0;border:0}
 .poubelle{flex:none;width:88px;border:2px solid var(--late);border-radius:8px;background:var(--card);color:var(--late);font:600 20px Barlow,sans-serif}.poubelle small{display:block;font-size:12px}.poubelle[data-ok]{background:#b3261e;color:#fff;font-size:15px}
@@ -429,6 +430,10 @@ function boiteEnvoi(c,x,data,filename){$('#pdfbox')?.remove();const zone=documen
  const lien=(t,href,nom)=>{const a=document.createElement('a');a.className='b alt';a.style.display='inline-block';a.style.textDecoration='none';a.href=href;if(nom)a.download=nom;a.textContent=t;zone.append(a);return a};
  const file=new File([data],filename,{type:'application/pdf'}),url=URL.createObjectURL(data);
  const partage=navigator.canShare&&navigator.canShare({files:[file]});
+ const copie=document.createElement('button');copie.className='b copie';copie.textContent='📋 Copier l’adresse';champ.parentElement.after(copie);
+ copie.onclick=()=>{const v=champ.value.trim();if(!v){champ.focus();return}
+  const dit=t=>{copie.textContent=t;setTimeout(()=>copie.textContent='📋 Copier l’adresse',2000)},secours=()=>{champ.select();dit(document.execCommand('copy')?'✓ Adresse copiée':'Copie impossible')};
+  navigator.clipboard?navigator.clipboard.writeText(v).then(()=>dit('✓ Adresse copiée'),secours):secours()};
  const mailto=()=>`mailto:${encodeURIComponent(champ.value.trim()).replace('%40','@')}?subject=${encodeURIComponent(sujet)}&body=${encodeURIComponent(texte)}`;
  if(partage){aide.textContent='PDF joint : choisissez Mail, puis collez l’adresse dans « À » (copiée pour vous).';
   bouton('✉️ Envoyer avec le PDF joint','gros',()=>{const a=champ.value.trim();if(a)navigator.clipboard?.writeText(a).catch(()=>{});
