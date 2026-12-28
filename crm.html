@@ -60,6 +60,7 @@ nav button i{display:block;font-style:normal;font-size:22px;line-height:1.2}nav 
 .barre{position:fixed;left:0;right:0;bottom:calc(64px + env(safe-area-inset-bottom,0px));display:flex;gap:10px;padding:10px 14px;background:var(--bg);border-top:1px solid var(--line);z-index:15}
 .barre>*{flex:1;min-height:56px;margin:0;border-radius:10px;font:700 18px Barlow,sans-serif;display:flex;align-items:center;justify-content:center}.barre .photo{border:2px solid var(--ink);background:var(--card)}.barre .photo input{position:absolute;width:1px;height:1px;opacity:0}.barre .ok{flex:2;border:0;background:var(--hot);color:#14261f}
 #bulle{position:fixed;left:14px;right:14px;top:calc(100px + env(safe-area-inset-top,0px));background:#1b7f4b;color:#fff;border-radius:10px;padding:14px;text-align:center;font-weight:700;z-index:30;pointer-events:none}
+.b.alt.suppr{color:var(--late);border-color:var(--late)}
 .puce{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px}
 .carte{background:var(--card);border-radius:8px;padding:10px 12px;margin:8px 0}.carte input,.carte textarea{margin-bottom:4px}.b.etat.ok{background:#1b7f4b;color:#fff}
 input[type=date]{min-width:0;min-height:46px;-webkit-appearance:none;appearance:none}
@@ -383,8 +384,11 @@ const EXTRA=[['appat','Type d’appât',['','Bloc','Pâte','Grain','Gel','Plaque
 const passage=()=>client(pcid).passages.find(x=>x.id===pas);
 const faits=(c,id)=>(c.postes||[]).filter(p=>p.releves.some(r=>r.pas===id)).length;
 function passBar(c,cid){const n=(c.postes||[]).length;
- if(pas)return `<p><b>Passage du ${fr(passage().date)} : ${faits(c,pas)} sur ${n} postes contrôlés</b> (en vert)</p><button class="b" onclick="finish('${cid}')">Terminer et faire signer</button><button class="b alt" onclick="pas=null;plan('${cid}')">Mettre en pause</button>`;
+ if(pas)return `<p><b>Passage du ${fr(passage().date)} : ${faits(c,pas)} sur ${n} postes contrôlés</b> (en vert)</p><button class="b" onclick="finish('${cid}')">Terminer et faire signer</button><button class="b alt" onclick="pas=null;plan('${cid}')">Mettre en pause</button><button class="b alt suppr" onclick="otPassage(this,'${cid}','${pas}')">Supprimer ce passage</button>`;
  return `<button class="b" onclick="start('${cid}')">Démarrer un passage</button>`+[...(c.passages||[])].reverse().map(x=>`<button class="row" onclick="${x.fini?'passReport':'resume'}('${cid}','${x.id}')"><b>Passage du ${fr(x.date)}</b><small>${x.fini?'Terminé, voir le rapport':'En cours, toucher pour reprendre'}</small></button>`).join('')}
+function otPassage(b,cid,id){if(!confirme(b))return;const c=client(cid);
+ for(const p of c.postes||[])p.releves=p.releves.filter(r=>r.pas!==id);c.passages=c.passages.filter(x=>x.id!==id);if(pas===id)pas=null;
+ chemin=chemin.filter(x=>x.nom!=='passReport'&&x.nom!=='finish');save();plan(cid);bulle('Passage supprimé')}
 function start(cid){const c=client(cid);c.passages=c.passages||[];const x={id:Date.now().toString(36),date:today()};c.passages.push(x);save();resume(cid,x.id)}
 function resume(cid,id){pcid=cid;pas=id;plan(cid)}
 function finish(cid){const x=passage();sign=x.sign||'';
@@ -394,7 +398,7 @@ function passReport(cid,id){const c=client(cid);levels(c);const x=c.passages.fin
  const l=c.postes.map(p=>({p,r:p.releves.find(r=>r.pas===id)}));
  const snap={postes:l.filter(o=>o.r).map(({p,r})=>({...p,releves:[r]}))};
  m.innerHTML=`<h2>Rapport de passage</h2><p>SGF Nuisibles, 06 84 73 52 42<br>${esc(c.nom)}, ${esc(c.adr)}<br>Passage du ${fr(x.date)}</p>`+plansHTML(c,snap)+
- `<table>${l.map(({p,r})=>`<tr><td><b>${p.n}</b></td><td>${esc(p.type)} ${esc(p.loc)}</td><td>${r?[r.etat,r.action,r.conso&&r.conso+' %',r.appat,r.produit,r.substance,r.qte&&r.qte+' g',r.note].filter(Boolean).map(esc).join(', '):'Non contrôlé'}</td></tr>`).join('')}</table>`+(x.notes?`<p>${esc(x.notes)}</p>`:'')+(x.sign?`<p>Signature de ${esc(x.signataire)}</p><img src="${x.sign}" style="background:#fff;width:260px" alt="Signature">`:'')+l.map(({p})=>photosDu(p,x).map(f=>`<p>Poste ${p.n}</p><img src="${f}" alt="Photo du poste ${p.n}">`).join('')).join('')+`<br><button class="b" onclick="pdf('${cid}','${id}')">Télécharger le PDF</button><button class="b alt" onclick="plan('${cid}')">Retour au plan</button>`;scrollTo(0,0)}
+ `<table>${l.map(({p,r})=>`<tr><td><b>${p.n}</b></td><td>${esc(p.type)} ${esc(p.loc)}</td><td>${r?[r.etat,r.action,r.conso&&r.conso+' %',r.appat,r.produit,r.substance,r.qte&&r.qte+' g',r.note].filter(Boolean).map(esc).join(', '):'Non contrôlé'}</td></tr>`).join('')}</table>`+(x.notes?`<p>${esc(x.notes)}</p>`:'')+(x.sign?`<p>Signature de ${esc(x.signataire)}</p><img src="${x.sign}" style="background:#fff;width:260px" alt="Signature">`:'')+l.map(({p})=>photosDu(p,x).map(f=>`<p>Poste ${p.n}</p><img src="${f}" alt="Photo du poste ${p.n}">`).join('')).join('')+`<br><button class="b" onclick="pdf('${cid}','${id}')">Télécharger le PDF</button><button class="b alt suppr" onclick="otPassage(this,'${cid}','${id}')">Supprimer ce passage</button><button class="b alt" onclick="plan('${cid}')">Retour au plan</button>`;scrollTo(0,0)}
 function delPoste(b,cid,pid){if(!b.dataset.ok){b.dataset.ok=1;b.textContent='Toucher encore pour supprimer';return}const c=client(cid);c.postes=c.postes.filter(p=>p.id!==pid);save();plan(cid)}
 function postReport(c,day){levels(c);const l=(c.postes||[]).flatMap(p=>p.releves.filter(r=>r.date===day).map(r=>({p,r})));if(!l.length)return'';
  const snap={postes:l.map(({p,r})=>({...p,releves:[r]}))};
