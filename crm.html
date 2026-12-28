@@ -50,6 +50,16 @@ i.paye{background:#1b7f4b;border-color:#1b7f4b!important}i.att{background:#c96a0
  header{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;display:flex;align-items:center;gap:12px}
 #ret{flex:none;min-height:52px;padding:0 16px;border:0;border-radius:8px;background:var(--hot);color:#14261f;font:600 17px Barlow,sans-serif}#ret[hidden]{display:none}
 nav button i{display:block;font-style:normal;font-size:22px;line-height:1.2}nav button{padding-top:8px;padding-bottom:8px}main{padding-bottom:130px}
+ header{padding:8px 14px}header h1{font-size:22px}
+.gros{display:block;width:100%;min-height:72px;margin:6px 0;padding:10px;border:0;border-radius:10px;background:#1b7f4b;color:#fff;font:700 20px Barlow,sans-serif}.gros small{display:block;font-weight:400;font-size:14px}
+.pm{padding-bottom:90px}.pm h2{margin:0}.pm .sous{margin:2px 0 8px;color:var(--mute)}.pm h3{margin:14px 0 6px;font-size:16px}
+.ras{display:block;width:100%;min-height:76px;border:0;border-radius:10px;background:#1b7f4b;color:#fff;font:700 22px Barlow,sans-serif}.ras small{display:block;font-weight:400;font-size:13px}
+.grille{display:grid;grid-template-columns:1fr 1fr;gap:8px}.grille.cinq{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.ch{min-height:58px;padding:4px;border:2px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:600 16px Barlow,sans-serif}.ch.on{background:var(--hot);border-color:#14261f;color:#14261f;box-shadow:inset 0 0 0 2px #14261f}
+.pm summary{min-height:48px;padding:12px 0;font-weight:600;cursor:pointer}.pm #ph img{width:90px;vertical-align:middle;margin-right:6px}
+.barre{position:fixed;left:0;right:0;bottom:calc(64px + env(safe-area-inset-bottom,0px));display:flex;gap:10px;padding:10px 14px;background:var(--bg);border-top:1px solid var(--line);z-index:15}
+.barre>*{flex:1;min-height:56px;margin:0;border-radius:10px;font:700 18px Barlow,sans-serif;display:flex;align-items:center;justify-content:center}.barre .photo{border:2px solid var(--ink);background:var(--card)}.barre .photo input{position:absolute;width:1px;height:1px;opacity:0}.barre .ok{flex:2;border:0;background:var(--hot);color:#14261f}
+#bulle{position:fixed;left:14px;right:14px;top:calc(100px + env(safe-area-inset-top,0px));background:#1b7f4b;color:#fff;border-radius:10px;padding:14px;text-align:center;font-weight:700;z-index:30;pointer-events:none}
 .puce{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px}
 .carte{background:var(--card);border-radius:8px;padding:10px 12px;margin:8px 0}.carte input,.carte textarea{margin-bottom:4px}.b.etat.ok{background:#1b7f4b;color:#fff}
 input[type=date]{min-width:0;min-height:46px;-webkit-appearance:none;appearance:none}
@@ -89,7 +99,7 @@ const add=(k,l)=>`<button class="b" onclick="edit('${k}')">${l}</button>`;
 function show(t){tab=t;pas=null;adding=false;moving=null;
  $('#n').innerHTML=Object.entries(TABS).map(([k,v])=>`<button class="${k===t?'on':''}" onclick="show('${k}')"><i aria-hidden="true">${ICONES[k]}</i>${v}</button>`).join('');
  if(t==='p'){const a=[...D.i].sort((a,b)=>a.date.localeCompare(b.date));
-  m.innerHTML=add('i','Nouvelle intervention')+agendaHTML()+'<h2>À venir</h2>'+list('i',a.filter(x=>x.etat==='Prévue'),'Aucune intervention prévue.')+'<h2>Réalisées</h2>'+list('i',a.filter(x=>x.etat!=='Prévue').reverse(),'Aucune pour le moment.')}
+  m.innerHTML=accesPassage()+add('i','Nouvelle intervention')+agendaHTML()+'<h2>À venir</h2>'+list('i',a.filter(x=>x.etat==='Prévue'),'Aucune intervention prévue.')+'<h2>Réalisées</h2>'+list('i',a.filter(x=>x.etat!=='Prévue').reverse(),'Aucune pour le moment.')}
  if(t==='c')m.innerHTML=add('c','Nouveau client')+`<button class="b alt" onclick="ancienne()">Reprendre l’ancienne appli</button><button class="b alt" onclick="sauvegardes()">Sauvegarde</button>`+list('c',[...D.c].sort((a,b)=>a.nom.localeCompare(b.nom)),'Ajoutez votre premier client.');
  if(t==='k')contrats();
  if(t==='o')cockpit();
@@ -190,6 +200,10 @@ function cockpit(){const Y=+today().slice(0,4);ck||=Y;const K=D.k||[],F=K.flatMa
  <h2>Contrats à renouveler</h2>${renouv.length?renouv.map(c=>`<button class="row${fini(c)?' late':''}" onclick="contrat('${c.id}')"><b>${esc(c.client)}</b><small>${fini(c)?'Terminé le':'Se termine le'} ${fr(c.fin)}, ${eur(c.montant)} par an</small></button>`).join(''):'<p>Aucun dans les 90 jours.</p>'}
  <h2>Postes à surveiller</h2>${Object.values(par).map(({c,l})=>`<button class="row" onclick="zoom=1;plan('${c.id}')"><b>${esc(c.nom)} : ${l.length} poste${l.length>1?'s':''}</b><small>${l.slice(0,6).map(({p,r})=>`n°${p.n} ${esc(r.etat.toLowerCase())}${r.conso?' '+esc(r.conso)+' %':''}`).join(', ')}${l.length>6?'…':''}</small></button>`).join('')||'<p>Aucun poste consommé, manquant ou avec capture au dernier relevé.</p>'}
  <p><small>Les montants viennent des contrats suivis dans cette appli. Les interventions ponctuelles et les factures Abby n’y sont pas.</small></p>`}
+const recent=x=>!x.fini&&x.date>=decale(today(),0,0,-7);
+function accesPassage(){return D.c.flatMap(c=>(c.passages||[]).filter(recent).map(x=>`<button class="gros" onclick="resume('${c.id}','${x.id}')">▶ Reprendre le passage<small>${esc(c.nom)}, ${fr(x.date)}</small></button>`)).join('')+`<button class="gros" onclick="choixPassage()">▶ Démarrer un passage<small>Choisir le client</small></button>`}
+function choixPassage(){const L=[...D.c].sort((a,b)=>((b.postes||[]).length>0)-((a.postes||[]).length>0)||a.nom.localeCompare(b.nom));
+ m.innerHTML=`<h2>Chez quel client ?</h2>`+(L.map(c=>`<button class="row" onclick="pas=null;zoom=1;plan('${c.id}')"><b>${esc(c.nom)}</b><small>${(c.postes||[]).length} poste${(c.postes||[]).length>1?'s':''}</small></button>`).join('')||'<p>Créez d’abord un client dans l’onglet Clients.</p>');scrollTo(0,0)}
 let AG=null,agMsg='';
 const heure=t=>new Date(t).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
 const jour=t=>t.length===10?t:new Date(t).toLocaleDateString('sv');
@@ -330,21 +344,40 @@ function tap(e,cid){const c=client(cid),el=e.currentTarget,r=el.getBoundingClien
 function valid(cid){const c=client(cid);if(!ghost){$('#pl').scrollIntoView();return}
  if(moving){Object.assign(c.postes.find(p=>p.id===moving),ghost);moving=null;save();plan(cid);return}
  const p={niv,id:Date.now().toString(36),n:Math.max(0,...c.postes.map(q=>q.n))+1,...ghost,type:'Appât rongeurs',loc:'',releves:[]};c.postes.push(p);save();adding=false;poste(cid,p.id)}
-function poste(cid,pid){const p=client(cid).postes.find(q=>q.id===pid);
- m.innerHTML=`<h2>Poste ${p.n}</h2>`+field(['type','Type de matériel',['Appât rongeurs','Piège mécanique','Plaque engluée','Détecteur d’insectes','Destructeur UV','Piège moustiques']],p.type)+field(['loc','Emplacement'],p.loc)+
- '<h2>Nouveau relevé</h2>'+field(['date','Date','date'],today())+field(['etat','Constat',['','Sain','Contrôlé','Consommé','Manquant','Capture','Présence d’insectes']],'')+field(['conso','Consommation (%)','number'],'')+field(['action','Action réalisée',['','Ré-alimenté','Appât remplacé','Passage en toxique','Retour au placebo','Poste nettoyé','Poste remplacé','Mise en place','Gel renouvelé','Plaque renouvelée','Attractant renouvelé']],'')+field(['note','Note'],'')+EXTRA.map(f=>field(f,'')).join('')+`<label>Photos du poste (6 au maximum)<input type="file" accept="image/*" multiple data-max="6" onchange="addPhotos(this)"></label><div id="ph"></div>`+
- `<button class="b" onclick="savePoste('${cid}','${pid}')">Enregistrer</button><button class="b alt" onclick="plan('${cid}')">Retour au plan</button><button class="b alt" onclick="moving='${pid}';plan('${cid}')">Déplacer</button><button class="b alt" onclick="delPoste(this,'${cid}','${pid}')">Supprimer le poste</button><h2>Historique</h2>`+
- ([...p.releves].reverse().map(r=>`<div class="row"><b>${fr(r.date)} : ${esc(r.etat)}</b><small>${r.action?esc(r.action)+'. ':''}${r.conso?esc(r.conso)+' %. ':''}${esc(r.note)}</small>${(r.photos||[]).map(f=>`<img src="${f}" style="width:90px" alt="Photo du poste">`).join(' ')}</div>`).join('')||'<p>Aucun relevé.</p>');fill(p);scrollTo(0,0)}
+const CONSTATS=['Sain','Contrôlé','Consommé','Manquant','Capture','Présence d’insectes'];
+const ACTIONS=['Ré-alimenté','Appât remplacé','Passage en toxique','Retour au placebo','Poste nettoyé','Poste remplacé','Mise en place','Gel renouvelé','Plaque renouvelée','Attractant renouvelé'];
+const USUELLES={'Appât rongeurs':['Ré-alimenté','Appât remplacé','Passage en toxique','Retour au placebo'],'Piège mécanique':['Ré-alimenté','Poste nettoyé','Poste remplacé','Mise en place'],'Plaque engluée':['Plaque renouvelée','Poste nettoyé','Poste remplacé','Mise en place'],'Détecteur d’insectes':['Gel renouvelé','Plaque renouvelée','Poste nettoyé','Mise en place'],'Destructeur UV':['Plaque renouvelée','Poste nettoyé','Poste remplacé','Mise en place'],'Piège moustiques':['Attractant renouvelé','Poste nettoyé','Poste remplacé','Mise en place']};
+const choix=(k,l,t)=>l.map(o=>`<button type="button" class="ch" data-k="${k}" data-v="${esc(o)}" onclick="choisit(this)">${esc(t?t(o):o)}</button>`).join('');
+const val=k=>m.querySelector(`[name=${k}]`);
+function marque(){m.querySelectorAll('.ch').forEach(b=>{const on=val(b.dataset.k).value===b.dataset.v;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)})}
+function choisit(b){const e=val(b.dataset.k);e.value=e.value===b.dataset.v?'':b.dataset.v;marque()}
+function ras(cid,pid){const p=client(cid).postes.find(q=>q.id===pid);val('etat').value='Sain';val('action').value='';val('conso').value=val('type').value==='Appât rongeurs'?'0':'';savePoste(cid,pid)}
+function poste(cid,pid){const p=client(cid).postes.find(q=>q.id===pid),r0=pas&&p.releves.find(r=>r.pas===pas),U=USUELLES[p.type]||USUELLES['Appât rongeurs'];
+ const C=['0','25','50','75','100'];if(r0&&r0.conso!==''&&r0.conso!=null&&!C.includes(String(r0.conso)))C.push(String(r0.conso));
+ m.innerHTML=`<div class="pm"><h2>Poste ${p.n}</h2><p class="sous">${esc(p.type)}${p.loc?', '+esc(p.loc):''}${r0?'<br><b>Déjà saisi pour ce passage</b>':''}</p>
+ <button class="ras" onclick="ras('${cid}','${pid}')">✓ RAS, poste sain<small>Enregistre et revient au plan</small></button>
+ <h3>Constat</h3><input type="hidden" name="etat"><div class="grille">${choix('etat',CONSTATS)}</div>
+ <h3>Consommation</h3><input type="hidden" name="conso"><div class="grille cinq">${choix('conso',C,o=>o+' %')}</div>
+ <h3>Action réalisée</h3><input type="hidden" name="action"><div class="grille">${choix('action',U)}</div>
+ <details><summary>Autres actions</summary><div class="grille">${choix('action',ACTIONS.filter(a=>!U.includes(a)))}</div></details>
+ <div id="ph"></div>${field(['note','Note'],'')}
+ <details${p.releves.length?'':' open'}><summary>Détails du poste et de l’appât</summary>${field(['type','Type de matériel',Object.keys(USUELLES)],p.type)}${field(['loc','Emplacement'],p.loc)}${field(['date','Date','date'],today())}${EXTRA.map(f=>field(f,'')).join('')}</details>
+ <button class="b alt" onclick="moving='${pid}';plan('${cid}')">Déplacer</button><button class="b alt" onclick="delPoste(this,'${cid}','${pid}')">Supprimer le poste</button><h2>Historique</h2>`+
+ ([...p.releves].reverse().map(r=>`<div class="row"><b>${fr(r.date)} : ${esc(r.etat)}</b><small>${r.action?esc(r.action)+'. ':''}${r.conso?esc(r.conso)+' %. ':''}${esc(r.note)}</small>${(r.photos||[]).map(f=>`<img src="${f}" style="width:90px" alt="Photo du poste">`).join(' ')}</div>`).join('')||'<p>Aucun relevé.</p>')+
+ `<div class="barre"><label class="photo">📷 Photo<input type="file" accept="image/*" multiple data-max="6" onchange="addPhotos(this)"></label><button class="ok" onclick="savePoste('${cid}','${pid}')">Enregistrer</button></div></div>`;fill(p);marque();scrollTo(0,0)}
 function fill(p){const r=(pas&&p.releves.find(r=>r.pas===pas))||null;photos=[...(r&&r.photos||[])];drawPhotos();const l=last(p),v=r||(l&&(l.appat||l.produit)?l:D.def)||{},set=(k,x)=>m.querySelector(`[name=${k}]`).value=x||'';
  EXTRA.forEach(([k])=>set(k,v[k]));
- if(pas){set('etat',r?r.etat:'Sain');set('date',passage().date);if(r){set('conso',r.conso);set('note',r.note);set('action',r.action)}}}
+ if(pas){set('etat',r?r.etat:'');set('date',passage().date);if(r){set('conso',r.conso);set('note',r.note);set('action',r.action)}}}
 function savePoste(cid,pid){const p=client(cid).postes.find(q=>q.id===pid),v=k=>m.querySelector(`[name=${k}]`).value.trim();
  if(v('conso')&&!(v('conso')>=0&&v('conso')<=100)){alertBox('La consommation doit être comprise entre 0 et 100 %.');return}
+ if(pas&&!v('etat')&&!photos.length&&(v('conso')||v('action')||v('note'))){alertBox('Choisissez un constat avant d’enregistrer.');return}
  p.type=v('type');p.loc=v('loc');
  if(v('etat')||photos.length){const r={photos,date:v('date')||today(),etat:v('etat')||'Photo seule',conso:v('conso'),note:v('note'),action:v('action'),pas};EXTRA.forEach(([k])=>r[k]=v(k));
   if(pas)p.releves=p.releves.filter(q=>q.pas!==pas);p.releves.push(r);p.releves.sort((a,b)=>a.date.localeCompare(b.date))}
  if(v('appat')||v('produit'))D.def=Object.fromEntries(EXTRA.map(([k])=>[k,v(k)]));
- if(save())plan(cid)}
+ const fait=v('etat')||photos.length;
+ if(save()){plan(cid);if(fait)bulle(`Poste ${p.n} enregistré`)}}
+function bulle(t){$('#bulle')?.remove();const b=document.createElement('div');b.id='bulle';b.textContent='✓ '+t;b.setAttribute('role','status');document.body.append(b);setTimeout(()=>b.remove(),1800)}
 let pas=null,pcid=null;
 const EXTRA=[['appat','Type d’appât',['','Bloc','Pâte','Grain','Gel','Plaque','Autre']],['produit','Produit',['','Placebo','Toxique']],['substance','Substance active'],['qte','Quantité posée (g)','number']];
 const passage=()=>client(pcid).passages.find(x=>x.id===pas);
@@ -570,7 +603,10 @@ function suivre(nom,fn,cle){return function(...a){const k=cle?cle(a):nom;
  chemin.push({nom,k,refaire:()=>window[nom](...a)});majRetour();return fn.apply(this,a)}}
 show=suivre('show',show);edit=suivre('edit',edit,a=>'edit'+a[0]+a[1]);plan=suivre('plan',plan,a=>'plan'+a[0]);poste=suivre('poste',poste,a=>'poste'+a[1]);
 contrat=suivre('contrat',contrat,a=>'contrat'+a[0]);ficheContrat=suivre('ficheContrat',ficheContrat);finish=suivre('finish',finish);passReport=suivre('passReport',passReport,a=>'rapport'+a[1]);
-report=suivre('report',report);rdv=suivre('rdv',rdv);voirTournee=suivre('voirTournee',voirTournee);sauvegardes=suivre('sauvegardes',sauvegardes);ancienne=suivre('ancienne',ancienne);
+report=suivre('report',report);rdv=suivre('rdv',rdv);voirTournee=suivre('voirTournee',voirTournee);sauvegardes=suivre('sauvegardes',sauvegardes);ancienne=suivre('ancienne',ancienne);choixPassage=suivre('choixPassage',choixPassage);
+let vue=null;const boite=()=>m.querySelector('.box');
+const _poste=poste;poste=(...a)=>{const b=boite();vue=b?{cid:a[0],x:b.scrollLeft,y:b.scrollTop,z:zoom}:null;_poste(...a)};
+const _plan=plan;plan=(...a)=>{_plan(...a);const v=vue,b=boite();if(!v||!b||v.cid!==a[0]||v.z!==zoom)return;const pose=()=>{b.scrollLeft=v.x;b.scrollTop=v.y};pose();b.querySelector('img').addEventListener('load',pose,{once:true})};
 function retour(){chemin.pop();const x=chemin.pop();adding=false;moving=null;if(!x)return show(tab);x.refaire()}
 addEventListener('online',sync);setInterval(sync,30000);
 boot();
