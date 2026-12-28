@@ -32,6 +32,11 @@ td{padding:4px 10px 4px 0;vertical-align:top;white-space:pre-wrap}
 .bar{display:flex;flex-wrap:wrap}.bar .b{flex:1;min-height:52px}.row{min-height:60px}
 .pin.done{background:#1b7f4b;color:#fff}
 .pin{width:38px;height:38px;font-size:20px;line-height:1;background:#fff;border:4px solid #f2b705}.pin.done{background:#fff;border-color:#1b7f4b}.pin.hit{background:#fff;border-color:#b3261e}.pin sup{position:absolute;right:-8px;top:-8px;background:#14261f;color:#fff;border-radius:8px;padding:2px 5px;font-size:11px}#gh{background:#1565c0}
+.mois{display:flex;align-items:center;justify-content:space-between;text-transform:capitalize}.mois .b{margin:0;min-width:56px;font-size:22px}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;margin:8px 0;text-align:center}
+.j{display:flex;flex-direction:column;align-items:stretch;gap:2px;min-height:64px;padding:3px 1px;background:var(--card);color:var(--ink);border:2px solid transparent;border-radius:6px;font:13px Barlow,sans-serif;overflow:hidden}
+.j.hors{opacity:.4}.j.auj span{font-weight:700;text-decoration:underline}.j.sel{border-color:var(--hot)}.j i{font-style:normal;font-size:10px;line-height:1.2;white-space:nowrap;overflow:hidden;background:var(--hot);color:#14261f;border-radius:3px;padding:0 2px}
+@media(min-width:900px){main{max-width:900px}.j{min-height:88px}.j i{font-size:12px}}
 @media print{header,nav,.b{display:none}body,.row{background:#fff;color:#000}td{color:#000}}
 </style></head><body>
 <header><h1>SGF Nuisibles</h1><small id="st">Version bêta</small> <small id="off"></small></header><main id="m"></main><nav id="n"></nav>
@@ -70,8 +75,22 @@ function show(t){tab=t;pas=null;adding=false;moving=null;
 let AG=null,agMsg='';
 const heure=t=>new Date(t).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
 const jour=t=>t.length===10?t:new Date(t).toLocaleDateString('sv');
-function agendaHTML(){let d='';return '<h2>Mon agenda</h2>'+(agMsg?`<p>${esc(agMsg)}</p>`:'')+(AG?(AG.events.map((e,i)=>({e,i})).filter(({e})=>(e.debut.length===10?e.fin>today():new Date(e.fin)>=new Date(today()+'T00:00'))).map(({e,i})=>{const j=jour(e.debut)<today()?today():jour(e.debut),titre=j!==d?`<p><b>${new Date((d=j)+'T12:00').toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'})}</b></p>`:'';
-  return titre+`<button class="row" onclick="rdv(${i})"><b>${e.debut.length===10?'Journée':heure(e.debut)} ${esc(e.titre)}</b><small>${esc(e.lieu)}</small></button>`}).join('')||'<p>Aucun rendez-vous dans les 60 prochains jours.</p>')+`<p><small>Mis à jour le ${new Date(AG.maj).toLocaleString('fr-FR')}</small></p>`:'<p>Agenda pas encore chargé.</p>')+'<button class="b alt" onclick="majAgenda()">Actualiser l’agenda</button><h2>Interventions</h2>'}
+let mois=null,choisi=null;
+const iso=d=>d.toLocaleDateString('sv');
+function parJour(){const J={};(AG?AG.events:[]).forEach((e,i)=>{const d=new Date(jour(e.debut)+'T12:00');
+ const fin=e.debut.length===10?new Date(e.fin+'T00:00'):new Date(e.fin);
+ for(let n=0;n<62&&(n===0||new Date(iso(d)+'T00:00')<fin);n++,d.setDate(d.getDate()+1))(J[iso(d)]||=[]).push({e,i})});return J}
+function agendaHTML(){choisi||=today();mois||=choisi.slice(0,7);const J=parJour(),[an,mo]=mois.split('-').map(Number),d=new Date(an,mo-1,1,12);d.setDate(1-(d.getDay()+6)%7);
+ let cases=['L','M','M','J','V','S','D'].map(x=>`<b>${x}</b>`).join('');
+ do{for(let n=0;n<7;n++,d.setDate(d.getDate()+1)){const k=iso(d),l=J[k]||[];
+  cases+=`<button class="j${k.slice(0,7)!==mois?' hors':''}${k===today()?' auj':''}${k===choisi?' sel':''}" onclick="choisir('${k}')" aria-label="${fr(k)}, ${l.length} rendez-vous"><span>${d.getDate()}</span>${l.slice(0,2).map(({e})=>`<i>${esc(e.titre)}</i>`).join('')}${l.length>2?`<small>+${l.length-2}</small>`:''}</button>`}}while(d.getMonth()===mo-1);
+ const liste=(J[choisi]||[]).map(({e,i})=>`<button class="row" onclick="rdv(${i})"><b>${e.debut.length===10?'Journée':heure(e.debut)} ${esc(e.titre)}</b><small>${esc(e.lieu)}</small></button>`).join('');
+ return `<div id="ag"><h2>Mon agenda</h2>${agMsg?`<p>${esc(agMsg)}</p>`:''}<div class="mois"><button class="b alt" onclick="autreMois(-1)" aria-label="Mois précédent">‹</button><b>${new Date(an,mo-1,1).toLocaleDateString('fr-FR',{month:'long',year:'numeric'})}</b><button class="b alt" onclick="autreMois(1)" aria-label="Mois suivant">›</button></div><div class="cal">${cases}</div>
+ <p><b>${new Date(choisi+'T12:00').toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'})}</b></p>${liste||'<p>Aucun rendez-vous ce jour.</p>'}
+ <p><small>${AG?'Mis à jour le '+new Date(AG.maj).toLocaleString('fr-FR'):'Agenda pas encore chargé.'}</small></p><button class="b alt" onclick="choisir(today())">Aujourd’hui</button><button class="b alt" onclick="majAgenda()">Actualiser l’agenda</button></div><h2>Interventions</h2>`}
+const majVue=()=>{const z=$('#ag');if(!z)return;const t=document.createElement('template');t.innerHTML=agendaHTML();z.replaceWith(t.content.firstChild)};
+function choisir(k){choisi=k;mois=k.slice(0,7);majVue()}
+function autreMois(n){const[a,b]=mois.split('-').map(Number);mois=iso(new Date(a,b-1+n,1,12)).slice(0,7);choisi=mois===today().slice(0,7)?today():mois+'-01';majVue()}
 const redessine=()=>{if(tab==='p'&&!pas&&!adding&&!moving&&!m.querySelector('[name]')&&$('#n').innerHTML&&m.querySelector('h2')?.textContent!=='Détail du rendez-vous'&&!$('#pl'))show('p')};
 async function majAgenda(){const manque={secret:'Lien du calendrier introuvable dans Supabase (CRM_ICAL_URL).',lien:'Le lien du calendrier est refusé. Vérifiez le secret CRM_ICAL_URL.',lecture:'Le calendrier n’a pas pu être lu.'};
  try{const{data,error}=await sb.functions.invoke('crm-agenda');if(error)throw error;
@@ -79,10 +98,7 @@ async function majAgenda(){const manque={secret:'Lien du calendrier introuvable 
  catch(e){console.error(e);agMsg=navigator.onLine?'Agenda indisponible pour le moment.':'Hors ligne : dernier agenda chargé.'}
  redessine()}
 function rdv(i){const e=AG.events[i];
- m.innerHTML=`<h2>Détail du rendez-vous</h2><p><b>${esc(e.titre)}</b><br>${e.debut.length===10?fr(e.debut):new Date(e.debut).toLocaleString('fr-FR',{dateStyle:'full',timeStyle:'short'})}</p><p>${esc(e.lieu)}</p><p style="white-space:pre-wrap">${esc(e.notes)}</p>`+(e.lieu?`<a class="b" style="display:inline-block;text-decoration:none" href="https://maps.apple.com/?daddr=${encodeURIComponent(e.lieu)}" target="_blank" rel="noopener">Itinéraire</a>`:'')+`<button class="b" onclick="depuisRdv(${i})">Créer une intervention</button><button class="b alt" onclick="show('p')">Retour</button>`;scrollTo(0,0)}
-function depuisRdv(i){const e=AG.events[i];edit('i');const q=k=>m.querySelector(`[name=${k}]`);if(!q('date'))return;
- q('date').value=e.debut.length===10?e.debut+'T09:00':jour(e.debut)+'T'+heure(e.debut);q('obs').value=[e.titre,e.lieu,e.notes].filter(Boolean).join('\n');
- const c=D.c.find(c=>(e.titre+' '+e.lieu).toLowerCase().includes(c.nom.toLowerCase()));q('client').value=c?c.id:'';if(!c)alertBox('Choisissez le client avant d’enregistrer.')}
+ m.innerHTML=`<h2>Détail du rendez-vous</h2><p><b>${esc(e.titre)}</b><br>${e.debut.length===10?fr(e.debut):new Date(e.debut).toLocaleString('fr-FR',{dateStyle:'full',timeStyle:'short'})}</p><p>${esc(e.lieu)}</p><p style="white-space:pre-wrap">${esc(e.notes)}</p>`+(e.lieu?`<a class="b" style="display:inline-block;text-decoration:none" href="https://maps.apple.com/?daddr=${encodeURIComponent(e.lieu)}" target="_blank" rel="noopener">Itinéraire</a>`:'')+`<button class="b alt" onclick="show('p')">Retour</button>`;scrollTo(0,0)}
 function field([k,l,t],v){
  let h;
  if(t==='client')h=`<select name="${k}">${D.c.map(c=>`<option value="${c.id}"${c.id===v?' selected':''}>${esc(c.nom)}</option>`).join('')}</select>`;
