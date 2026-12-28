@@ -98,7 +98,7 @@ async function majAgenda(){const manque={secret:'Lien du calendrier introuvable 
  catch(e){console.error(e);agMsg=navigator.onLine?'Agenda indisponible pour le moment.':'Hors ligne : dernier agenda chargé.'}
  redessine()}
 function rdv(i){const e=AG.events[i];
- m.innerHTML=`<h2>Détail du rendez-vous</h2><p><b>${esc(e.titre)}</b><br>${e.debut.length===10?fr(e.debut):new Date(e.debut).toLocaleString('fr-FR',{dateStyle:'full',timeStyle:'short'})}</p><p>${esc(e.lieu)}</p><p style="white-space:pre-wrap">${esc(e.notes)}</p>`+(e.lieu?`<a class="b" style="display:inline-block;text-decoration:none" href="https://maps.apple.com/?daddr=${encodeURIComponent(e.lieu)}" target="_blank" rel="noopener">Itinéraire</a>`:'')+`<button class="b alt" onclick="show('p')">Retour</button>`;scrollTo(0,0)}
+ m.innerHTML=`<h2>Détail du rendez-vous</h2><p><b>${esc(e.titre)}</b><br>${e.debut.length===10?fr(e.debut):new Date(e.debut).toLocaleString('fr-FR',{dateStyle:'full',timeStyle:'short'})}</p><p>${esc(e.lieu)}</p><p style="white-space:pre-wrap">${esc(e.notes)}</p>`+(e.lieu?[['Google Maps','https://www.google.com/maps/dir/?api=1&destination='],['Waze','https://waze.com/ul?navigate=yes&q=']].map(([n,u])=>`<a class="b" style="display:inline-block;text-decoration:none" href="${u}${encodeURIComponent(e.lieu)}" target="_blank" rel="noopener">${n}</a>`).join(''):'<p>Aucune adresse dans ce rendez-vous.</p>')+`<button class="b alt" onclick="show('p')">Retour</button>`;scrollTo(0,0)}
 function field([k,l,t],v){
  let h;
  if(t==='client')h=`<select name="${k}">${D.c.map(c=>`<option value="${c.id}"${c.id===v?' selected':''}>${esc(c.nom)}</option>`).join('')}</select>`;
