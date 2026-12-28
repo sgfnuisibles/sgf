@@ -63,10 +63,26 @@ function show(t){tab=t;pas=null;adding=false;moving=null;
  $('#n').innerHTML=Object.entries(TABS).map(([k,v])=>`<button class="${k===t?'on':''}" onclick="show('${k}')">${v}</button>`).join('');
  if(t==='p'){const due=D.s.filter(x=>x.etat==='En cours'&&x.relance&&x.relance<=today());
   const a=[...D.i].sort((a,b)=>a.date.localeCompare(b.date));
-  m.innerHTML=add('i','Nouvelle intervention')+(due.length?'<h2>Relances à faire</h2>'+list('s',due):'')+'<h2>À venir</h2>'+list('i',a.filter(x=>x.etat==='Prévue'),'Aucune intervention prévue.')+'<h2>Réalisées</h2>'+list('i',a.filter(x=>x.etat!=='Prévue').reverse(),'Aucune pour le moment.')}
+  m.innerHTML=add('i','Nouvelle intervention')+agendaHTML()+(due.length?'<h2>Relances à faire</h2>'+list('s',due):'')+'<h2>À venir</h2>'+list('i',a.filter(x=>x.etat==='Prévue'),'Aucune intervention prévue.')+'<h2>Réalisées</h2>'+list('i',a.filter(x=>x.etat!=='Prévue').reverse(),'Aucune pour le moment.')}
  if(t==='c')m.innerHTML=add('c','Nouveau client')+list('c',[...D.c].sort((a,b)=>a.nom.localeCompare(b.nom)),'Ajoutez votre premier client.');
  if(t==='s')m.innerHTML=add('s','Nouveau suivi')+list('s',D.s,'Ajoutez un devis, un contrat ou un prospect.');
  scrollTo(0,0)}
+let AG=null,agMsg='';
+const heure=t=>new Date(t).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
+const jour=t=>t.length===10?t:new Date(t).toLocaleDateString('sv');
+function agendaHTML(){let d='';return '<h2>Mon agenda</h2>'+(agMsg?`<p>${esc(agMsg)}</p>`:'')+(AG?(AG.events.map((e,i)=>({e,i})).filter(({e})=>(e.debut.length===10?e.fin>today():new Date(e.fin)>=new Date(today()+'T00:00'))).map(({e,i})=>{const j=jour(e.debut)<today()?today():jour(e.debut),titre=j!==d?`<p><b>${new Date((d=j)+'T12:00').toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'})}</b></p>`:'';
+  return titre+`<button class="row" onclick="rdv(${i})"><b>${e.debut.length===10?'Journée':heure(e.debut)} ${esc(e.titre)}</b><small>${esc(e.lieu)}</small></button>`}).join('')||'<p>Aucun rendez-vous dans les 60 prochains jours.</p>')+`<p><small>Mis à jour le ${new Date(AG.maj).toLocaleString('fr-FR')}</small></p>`:'<p>Agenda pas encore chargé.</p>')+'<button class="b alt" onclick="majAgenda()">Actualiser l’agenda</button><h2>Interventions</h2>'}
+const redessine=()=>{if(tab==='p'&&!pas&&!adding&&!moving&&!m.querySelector('[name]')&&$('#n').innerHTML&&m.querySelector('h2')?.textContent!=='Détail du rendez-vous'&&!$('#pl'))show('p')};
+async function majAgenda(){const manque={secret:'Lien du calendrier introuvable dans Supabase (CRM_ICAL_URL).',lien:'Le lien du calendrier est refusé. Vérifiez le secret CRM_ICAL_URL.',lecture:'Le calendrier n’a pas pu être lu.'};
+ try{const{data,error}=await sb.functions.invoke('crm-agenda');if(error)throw error;
+  if(data.error)agMsg=manque[data.error]||'Agenda indisponible.';else{AG={events:data.events,maj:Date.now()};agMsg='';await kv('agenda-'+uid,AG)}}
+ catch(e){console.error(e);agMsg=navigator.onLine?'Agenda indisponible pour le moment.':'Hors ligne : dernier agenda chargé.'}
+ redessine()}
+function rdv(i){const e=AG.events[i];
+ m.innerHTML=`<h2>Détail du rendez-vous</h2><p><b>${esc(e.titre)}</b><br>${e.debut.length===10?fr(e.debut):new Date(e.debut).toLocaleString('fr-FR',{dateStyle:'full',timeStyle:'short'})}</p><p>${esc(e.lieu)}</p><p style="white-space:pre-wrap">${esc(e.notes)}</p>`+(e.lieu?`<a class="b" style="display:inline-block;text-decoration:none" href="https://maps.apple.com/?daddr=${encodeURIComponent(e.lieu)}" target="_blank" rel="noopener">Itinéraire</a>`:'')+`<button class="b" onclick="depuisRdv(${i})">Créer une intervention</button><button class="b alt" onclick="show('p')">Retour</button>`;scrollTo(0,0)}
+function depuisRdv(i){const e=AG.events[i];edit('i');const q=k=>m.querySelector(`[name=${k}]`);if(!q('date'))return;
+ q('date').value=e.debut.length===10?e.debut+'T09:00':jour(e.debut)+'T'+heure(e.debut);q('obs').value=[e.titre,e.lieu,e.notes].filter(Boolean).join('\n');
+ const c=D.c.find(c=>(e.titre+' '+e.lieu).toLowerCase().includes(c.nom.toLowerCase()));q('client').value=c?c.id:'';if(!c)alertBox('Choisissez le client avant d’enregistrer.')}
 function field([k,l,t],v){
  let h;
  if(t==='client')h=`<select name="${k}">${D.c.map(c=>`<option value="${c.id}"${c.id===v?' selected':''}>${esc(c.nom)}</option>`).join('')}</select>`;
@@ -87,6 +103,7 @@ function edit(k,id){
 function keep(k){
  const o={...cur,id:cur.id||Date.now().toString(36)};
  m.querySelectorAll('[name]').forEach(e=>o[e.name]=e.value.trim());
+ if(k!=='c'&&!o.client){alertBox('Choisissez un client.');return}
  if(k==='c'&&!o.nom){alertBox('Indiquez un nom.');return}
  if(k==='i'){if(!o.date){alertBox('Indiquez une date.');return}o.photos=photos;o.sign=sign}
  const before=D[k];D[k]=before.filter(x=>x.id!==o.id).concat(o);
@@ -305,12 +322,13 @@ async function pull(){const n=edits,R={};for(const t of TB){const{data,error}=aw
 function loginForm(msg){$('#n').innerHTML='';m.innerHTML=`<h2>Connexion</h2><p>${msg||''}</p><label>E-mail<input id="em" type="email" autocomplete="username"></label><label>Mot de passe<input id="pw" type="password" autocomplete="current-password"></label><button class="b" onclick="login()">Se connecter</button>`}
 async function login(){const{error}=await sb.auth.signInWithPassword({email:$('#em').value.trim(),password:$('#pw').value});if(error)loginForm('Connexion refusée. Vérifiez l’e-mail, le mot de passe et le réseau.');else boot()}
 const mem=(k,v)=>{try{return v===undefined?localStorage.getItem(k):localStorage.setItem(k,v)}catch(e){return null}};
-async function local(){const saved=await kv(uid).catch(()=>null);if(saved){D=saved.D;base=saved.base;dirty=saved.dirty}show('p')}
+async function local(){AG=await kv('agenda-'+uid).catch(()=>null)||AG;const saved=await kv(uid).catch(()=>null);if(saved){D=saved.D;base=saved.base;dirty=saved.dirty}show('p')}
 async function boot(){uid=mem('crm-uid');const connu=!!uid;
  if(connu){await local();status(navigator.onLine?'Chargement…':'Hors ligne : données de cet appareil')}
  const{data,error}=await sb.auth.getSession();
  if(!data.session){if(connu&&(!navigator.onLine||error?.name==='AuthRetryableFetchError')){status('Hors ligne : données de cet appareil');return}uid=null;loginForm();return}
  const autre=uid!==data.session.user.id;uid=data.session.user.id;mem('crm-uid',uid);if(autre)await local();
+ majAgenda();
  try{if(dirty)await sync();if(!dirty){await pull();if(!pas&&!adding&&!moving&&!m.querySelector('[name]'))show(tab)}}catch(e){console.error(e);status('Hors ligne : données de cet appareil')}}
 addEventListener('offline',()=>status('Hors ligne : données de cet appareil'));
 if('serviceWorker'in navigator){navigator.serviceWorker.register('crm-sw.js',{scope:'./crm.html'}).then(async r=>{const w=r.installing||r.waiting||r.active;
