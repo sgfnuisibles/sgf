@@ -35,6 +35,7 @@ td{padding:4px 10px 4px 0;vertical-align:top;white-space:pre-wrap}
 </style></head><body>
 <header><h1>SGF Nuisibles</h1><small id="st">Version bêta</small></header><main id="m"></main><nav id="n"></nav>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>
 let D={c:[],i:[],s:[]};
@@ -128,9 +129,17 @@ function plan(cid){const c=client(cid);c.postes=c.postes||[];const L=level(c);ni
  <div class="bar"><button class="b alt" onclick="setZoom(-1)">Zoom −</button><button class="b alt" onclick="setZoom(1)">Zoom +</button>${pose?`<button class="b" onclick="valid('${cid}')">Valider</button><button class="b alt" onclick="adding=false;moving=null;plan('${cid}')">Annuler</button>`:`<button class="b" onclick="adding=true;plan('${cid}')">Ajouter un poste</button>`}</div>`:'<p>Ajoutez une photo ou une image du plan du site.</p>')+
  (pose?'':ici.map(p=>{const r=last(p);return `<button class="row" onclick="poste('${cid}','${p.id}')"><b>Poste ${p.n}, ${esc(p.type)}</b><small>${esc(p.loc)} ${r?fr(r.date)+' : '+esc(r.etat):'Aucun relevé'}</small></button>`}).join('')+
  `<label>Nom de ce niveau<input value="${esc(L.nom)}" onchange="renameLevel('${cid}',this.value)"></label>`+(c.plans.length>1&&!ici.length?`<button class="b alt" onclick="delLevel('${cid}')">Supprimer ce niveau vide</button>`:'')+
- `<label>${L.img?'Remplacer':'Choisir'} le plan<input type="file" accept="image/*" onchange="loadPlan(this,'${cid}')"></label><button class="b alt" onclick="edit('c','${cid}')">Retour à la fiche</button>`)}
+ `<label>${L.img?'Remplacer':'Choisir'} le plan<input type="file" accept="image/*,application/pdf,.pdf" onchange="loadPlan(this,'${cid}')"></label><button class="b alt" onclick="edit('c','${cid}')">Retour à la fiche</button>`)}
 function setZoom(d){zoom=Math.min(4,Math.max(1,zoom+d));$('#pl').style.width=zoom*100+'%'}
-function loadPlan(el,cid){const f=el.files[0];if(!f)return;const i=new Image(),u=URL.createObjectURL(f);i.onload=()=>{const cv=document.createElement('canvas'),r=Math.min(1,1400/Math.max(i.width,i.height));cv.width=i.width*r;cv.height=i.height*r;const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,cv.width,cv.height);g.drawImage(i,0,0,cv.width,cv.height);const l=level(client(cid)),old=l.img;l.img=cv.toDataURL('image/jpeg',.7);URL.revokeObjectURL(u);if(!save())l.img=old;plan(cid)};i.src=u}
+let doc=null;
+async function pdfPage(cid,n){try{const pg=await doc.getPage(n),b=pg.getViewport({scale:1}),v=pg.getViewport({scale:2400/Math.max(b.width,b.height)}),cv=document.createElement('canvas');cv.width=v.width;cv.height=v.height;
+ await pg.render({canvasContext:cv.getContext('2d'),viewport:v,background:'#fff'}).promise;const l=level(client(cid));l.img=cv.toDataURL('image/jpeg',.8);save();plan(cid)}catch(e){alertBox('Cette page du PDF ne peut pas être lue.')}}
+async function loadPdf(f,cid){try{pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+ doc=await pdfjsLib.getDocument({data:await f.arrayBuffer(),isEvalSupported:false}).promise;
+ if(doc.numPages===1)return pdfPage(cid,1);
+ m.innerHTML=`<h2>Quelle page pour ce niveau ?</h2>`+Array.from({length:doc.numPages},(_,i)=>`<button class="b" onclick="pdfPage('${cid}',${i+1})">Page ${i+1}</button>`).join('')+`<button class="b alt" onclick="plan('${cid}')">Annuler</button>`;scrollTo(0,0)}
+ catch(e){alertBox('Ce PDF ne peut pas être ouvert.')}}
+function loadPlan(el,cid){const f=el.files[0];if(!f)return;if(f.type==='application/pdf'||/\.pdf$/i.test(f.name))return loadPdf(f,cid);const i=new Image(),u=URL.createObjectURL(f);i.onload=()=>{const cv=document.createElement('canvas'),r=Math.min(1,1400/Math.max(i.width,i.height));cv.width=i.width*r;cv.height=i.height*r;const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,cv.width,cv.height);g.drawImage(i,0,0,cv.width,cv.height);const l=level(client(cid)),old=l.img;l.img=cv.toDataURL('image/jpeg',.7);URL.revokeObjectURL(u);if(!save())l.img=old;plan(cid)};i.src=u}
 function tap(e,cid){const c=client(cid),el=e.currentTarget,r=el.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top,x=px*100/r.width,y=py*100/r.height;
  if(adding||moving){ghost={x,y};let g=$('#gh');if(!g){g=document.createElement('span');g.id='gh';g.className='pin';g.textContent='+';el.append(g)}g.style.left=x+'%';g.style.top=y+'%';return}
  let best=null,dist=36;c.postes.filter(p=>p.niv===niv).forEach(p=>{const d=Math.hypot(p.x*r.width/100-px,p.y*r.height/100-py);if(d<dist){dist=d;best=p}});
