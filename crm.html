@@ -400,7 +400,7 @@ function passReport(cid,id){const c=client(cid);levels(c);const x=c.passages.fin
  const l=c.postes.map(p=>({p,r:p.releves.find(r=>r.pas===id)}));
  const snap={postes:l.filter(o=>o.r).map(({p,r})=>({...p,releves:[r]}))};
  m.innerHTML=`<h2>Rapport de passage</h2><p>SGF Nuisibles, 06 84 73 52 42<br>${esc(c.nom)}, ${esc(c.adr)}<br>Passage du ${fr(x.date)}</p>`+plansHTML(c,snap)+
- `<table>${l.map(({p,r})=>`<tr><td><b>${p.n}</b></td><td>${esc(p.type)} ${esc(p.loc)}</td><td>${r?[r.etat,r.action,r.conso&&r.conso+' %',r.appat,r.produit,r.substance,r.qte&&r.qte+' g',r.note].filter(Boolean).map(esc).join(', '):'Non contrôlé'}</td></tr>`).join('')}</table>`+(x.notes?`<p>${esc(x.notes)}</p>`:'')+(x.sign?`<p>Signature de ${esc(x.signataire)}</p><img src="${x.sign}" style="background:#fff;width:260px" alt="Signature">`:'')+l.map(({p})=>photosDu(p,x).map(f=>`<p>Poste ${p.n}</p><img src="${f}" alt="Photo du poste ${p.n}">`).join('')).join('')+`<br><button class="b" onclick="pdf('${cid}','${id}')">Télécharger le PDF</button><button class="b alt suppr" onclick="otPassage(this,'${cid}','${id}')">Supprimer ce passage</button><button class="b alt" onclick="plan('${cid}')">Retour au plan</button>`;scrollTo(0,0)}
+ `<table>${l.map(({p,r})=>`<tr><td><b>${p.n}</b></td><td>${esc(p.type)} ${esc(p.loc)}</td><td>${r?[r.etat,r.action,r.conso&&r.conso+' %',r.appat,r.produit,r.substance,r.qte&&r.qte+' g',r.note].filter(Boolean).map(esc).join(', '):'Non contrôlé'}</td></tr>`).join('')}</table>`+(x.notes?`<p>${esc(x.notes)}</p>`:'')+(x.sign?`<p>Signature de ${esc(x.signataire)}</p><img src="${x.sign}" style="background:#fff;width:260px" alt="Signature">`:'')+l.map(({p})=>photosDu(p,x).map(f=>`<p>Poste ${p.n}</p><img src="${f}" alt="Photo du poste ${p.n}">`).join('')).join('')+`<br><button class="b" onclick="pdf('${cid}','${id}')">✉️ Envoyer au client (PDF)</button><button class="b alt suppr" onclick="otPassage(this,'${cid}','${id}')">Supprimer ce passage</button><button class="b alt" onclick="plan('${cid}')">Retour au plan</button>`;scrollTo(0,0)}
 function delPoste(b,cid,pid){if(!b.dataset.ok){b.dataset.ok=1;b.textContent='Toucher encore pour supprimer';return}const c=client(cid);c.postes=c.postes.filter(p=>p.id!==pid);save();plan(cid)}
 function postReport(c,day){levels(c);const l=(c.postes||[]).flatMap(p=>p.releves.filter(r=>r.date===day).map(r=>({p,r})));if(!l.length)return'';
  const snap={postes:l.map(({p,r})=>({...p,releves:[r]}))};
@@ -420,6 +420,22 @@ async function resumeIA(b,cid){const msg=$('#iam'),zone=m.querySelector('[name=n
   zone.value=r.text.trim();msg.textContent='Relisez et corrigez avant de valider.'}
  catch(e){msg.textContent='Le texte n’a pas pu être rédigé. Réessayez dans un moment.'}
  b.disabled=false}
+function boiteEnvoi(c,x,data,filename){$('#pdfbox')?.remove();const zone=document.createElement('div');zone.id='pdfbox';zone.className='carte';
+ const sujet=`Rapport de passage SGF Nuisibles, ${c.nom}, ${fr(x.date)}`,n=faits(c,x.id);
+ const texte=['Bonjour,','',`Veuillez trouver en pièce jointe le rapport de notre passage du ${fr(x.date)}.`,'',`Postes contrôlés : ${n}.`,...(x.notes?['',x.notes]:[]),'','Cordialement,','Christophe Pons','SGF Nuisibles','06 84 73 52 42','contact@sgfnuisibles.fr'].join('\n');
+ zone.innerHTML=`<p><b>Le PDF est prêt.</b></p><label>E-mail du client<input id="dest" type="email" name="dest" value="${esc(c.mail)}" placeholder="adresse@exemple.fr"></label><p id="aide"></p>`;
+ const champ=zone.querySelector('#dest'),aide=zone.querySelector('#aide');champ.onchange=()=>{c.mail=champ.value.trim();save()};
+ const bouton=(t,cls,f)=>{const b=document.createElement('button');b.className=cls;b.textContent=t;b.onclick=f;zone.append(b)};
+ const lien=(t,href,nom)=>{const a=document.createElement('a');a.className='b alt';a.style.display='inline-block';a.style.textDecoration='none';a.href=href;if(nom)a.download=nom;a.textContent=t;zone.append(a);return a};
+ const file=new File([data],filename,{type:'application/pdf'}),url=URL.createObjectURL(data);
+ const partage=navigator.canShare&&navigator.canShare({files:[file]});
+ const mailto=()=>`mailto:${encodeURIComponent(champ.value.trim()).replace('%40','@')}?subject=${encodeURIComponent(sujet)}&body=${encodeURIComponent(texte)}`;
+ if(partage){aide.textContent='PDF joint : choisissez Mail, puis collez l’adresse dans « À » (copiée pour vous).';
+  bouton('✉️ Envoyer avec le PDF joint','gros',()=>{const a=champ.value.trim();if(a)navigator.clipboard?.writeText(a).catch(()=>{});
+   navigator.share({files:[file],title:sujet,text:texte}).catch(e=>{if(e.name!=='AbortError')alertBox('Partage impossible : '+e.message)})});
+  bouton('Enregistrer le PDF','b alt',()=>navigator.share({files:[file]}).catch(()=>{}))}
+ const l=lien('✉️ Destinataire rempli, PDF à joindre','#');l.onclick=()=>{l.href=mailto()};
+ lien('Ouvrir le PDF',url,filename);m.prepend(zone);scrollTo(0,0)}
 async function pdf(cid,id){try{
  const c=client(cid);levels(c);const x=c.passages.find(y=>y.id===id),d=new jspdf.jsPDF();let y=0;
  const T=(t,px,py,s=9,color=INK,bold,opt)=>{d.setFont('helvetica',bold?'bold':'normal');d.setFontSize(s);d.setTextColor(...color);d.text(t,px,py,opt)};
@@ -469,11 +485,7 @@ async function pdf(cid,id){try{
  if(x.sign){if(y+34>282)page('Signature');y+=4;T('Signature du client : '+(x.signataire||''),14,y,9,INK,1);d.addImage(x.sign,'PNG',14,y+3,56,28)}
  const N=d.getNumberOfPages();for(let i=1;i<=N;i++){d.setPage(i);d.setFillColor(...RED);d.rect(0,287,210,10,'F');T('SGF Nuisibles  |  Stop Guêpes-Frelons et Nuisibles  |  contact@sgfnuisibles.fr',14,293,7.5,[255,255,255]);T(`Page ${i} / ${N}`,196,293,7.5,[255,255,255],0,{align:'right'})}
  const data=d.output('blob'),filename=`rapport-SGF-${c.nom.replace(/[^\p{L}\p{N}]+/gu,'-')}-${x.date}.pdf`;
- $('#pdfbox')?.remove();const zone=document.createElement('div');zone.id='pdfbox';zone.innerHTML='<p><b>Le PDF est prêt.</b></p>';
- const file=new File([data],filename,{type:'application/pdf'});
- if(navigator.canShare&&navigator.canShare({files:[file]})){const sh=document.createElement('button');sh.className='b';sh.textContent='Envoyer ou enregistrer';sh.onclick=()=>navigator.share({files:[file]}).catch(e=>{if(e.name!=='AbortError')alertBox('Partage impossible : '+e.message)});zone.append(sh)}
- const lien=document.createElement('a');lien.className='b alt';lien.style.display='inline-block';lien.href=URL.createObjectURL(data);lien.download=filename;lien.textContent='Ouvrir le PDF';zone.append(lien);
- m.prepend(zone);scrollTo(0,0)
+ boiteEnvoi(c,x,data,filename)
 }catch(e){console.error(e);alertBox('Le PDF n’a pas pu être créé : '+e.message)}}
 const sb=supabase.createClient('https://nkyledbsgkezkdsemfrz.supabase.co','sb_publishable_vULGGbqTVZL0XlPoNSXi2w_bW9WyC16');
 let uid=null,base={},dirty=false,busy=false;
@@ -554,12 +566,13 @@ async function reprendre(btn){const mail=$('#oem').value.trim(),pw=$('#opw').val
   const{error}=await old.auth.signInWithPassword({email:mail,password:pw});if(error)return ancienne('Connexion à l’ancienne appli refusée. Vérifiez l’e-mail et le mot de passe.');
   const lire=async t=>{const{data,error}=await old.from(t).select('*').order('id').limit(1000);if(error)throw error;return data};
   const[cl,pl,po,pa,res,co]=await Promise.all(['clients','plans','postes','passages','resultats_postes','contrats'].map(lire));
-  const[cs,sp]=await Promise.all(['contrats_suivi','suivi_passages'].map(lire));
+  const[cs,sp,ct]=await Promise.all(['contrats_suivi','suivi_passages','contacts'].map(lire));
+  const mailDe=o=>(o.email||ct.filter(k=>k.client_id===o.id&&k.email).sort((a,b)=>(b.principal?1:0)-(a.principal?1:0))[0]?.email||'').replace(/^mailto:/i,'').trim();
   const N=JSON.parse(JSON.stringify(D));let rates=0;const image=async u=>{try{return await enData(u)}catch(e){rates++;return''}};
   const norm=t=>(t||'').trim().toLowerCase();
   for(const o of cl){let c=N.c.find(c=>c.id==='old-c'+o.id||norm(c.nom)===norm(o.nom));
    if(!c){c={id:'old-c'+o.id,nom:o.nom||'Sans nom',tel:o.tel||'',mail:o.email||'',adr:o.adresse||'',note:[o.contact,o.notes].filter(Boolean).join('\n')};N.c.push(c)}
-   c.plans=c.plans||[];c.postes=c.postes||[];c.passages=c.passages||[];
+   c.mail||=mailDe(o);c.plans=c.plans||[];c.postes=c.postes||[];c.passages=c.passages||[];
    for(const l of pl.filter(l=>l.client_id===o.id).sort((a,b)=>(a.ordre||0)-(b.ordre||0)))if(!c.plans.some(q=>q.id.endsWith('old-l'+l.id)))c.plans.push({id:c.id+':old-l'+l.id,nom:l.nom||'Plan',img:await image(l.image_data)});
    c.plans=c.plans.filter((q,i,a)=>q.img||c.postes.some(p=>p.niv===q.id)||q.id.includes('old-l')||a.length===1);
    for(const x of pa.filter(x=>x.client_id===o.id))if(!c.passages.some(q=>q.id==='old-s'+x.id)){let rem=x.remarques;if(typeof rem==='string')try{rem=JSON.parse(rem)}catch(e){}
