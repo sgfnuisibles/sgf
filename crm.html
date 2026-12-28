@@ -47,6 +47,9 @@ i.paye{background:#1b7f4b;border-color:#1b7f4b!important}i.att{background:#c96a0
 .tuile small,.tuile span{color:var(--mute);font-size:13px;line-height:1.25}.tuile b{font:700 28px 'Barlow Semi Condensed',sans-serif}
 .tuile.vertT{border-color:#1b7f4b}.tuile.orangeT{border-color:#c96a00}.tuile.rougeT{border-color:#b3261e}.tuile.rougeT b{color:var(--late)}
 .barres{display:flex;align-items:flex-end;gap:3px;background:var(--card);border-radius:8px;padding:10px 6px}.barres div{flex:1;min-width:0;text-align:center}.barres i{display:block;background:#1b7f4b;border-radius:3px 3px 0 0;min-height:2px}.barres small{display:block;font-size:10px}.barres span{font-size:12px;color:var(--mute)}
+ header{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;display:flex;align-items:center;gap:12px}
+#ret{flex:none;min-height:52px;padding:0 16px;border:0;border-radius:8px;background:var(--hot);color:#14261f;font:600 17px Barlow,sans-serif}#ret[hidden]{display:none}
+nav button i{display:block;font-style:normal;font-size:22px;line-height:1.2}nav button{padding-top:8px;padding-bottom:8px}main{padding-bottom:130px}
 .puce{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px}
 .carte{background:var(--card);border-radius:8px;padding:10px 12px;margin:8px 0}.carte input,.carte textarea{margin-bottom:4px}.b.etat.ok{background:#1b7f4b;color:#fff}
 input[type=date]{min-width:0;min-height:46px;-webkit-appearance:none;appearance:none}
@@ -57,7 +60,7 @@ input[type=date]{min-width:0;min-height:46px;-webkit-appearance:none;appearance:
 @media(min-width:900px){main{max-width:900px}.j{min-height:88px}.j i{font-size:12px}}
 @media print{header,nav,.b{display:none}body,.row{background:#fff;color:#000}td{color:#000}}
 </style></head><body>
-<header><h1>SGF Nuisibles</h1><small id="st">Version bêta</small> <small id="off"></small></header><main id="m"></main><nav id="n"></nav>
+<header><button id="ret" onclick="retour()" hidden>‹ Retour</button><div><h1>SGF Nuisibles</h1><small id="st">Version bêta</small> <small id="off"></small></div></header><main id="m"></main><nav id="n"></nav>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -73,6 +76,7 @@ i:[['client','Client','client'],['date','Date et heure','datetime-local'],['type
 s:[['client','Client','client'],['type','Type',['Devis','Contrat','Prospect']],['etat','État',['En cours','Accepté','Refusé','Terminé']],['objet','Objet'],['montant','Montant (€)','number'],['relance','Date de relance ou d’échéance','date']]};
 const TABS={o:'Cockpit',p:'Planning',c:'Clients',k:'Contrats'};
 let tab='p';
+const ICONES={o:'📊',p:'📅',c:'👥',k:'📄'};
 function alertBox(t){const p=document.createElement('p');p.style.color='var(--late)';p.textContent=t;m.prepend(p);scrollTo(0,0)}
 const name=id=>D.c.find(x=>x.id===id)?.nom||'Client supprimé';
 function row(k,x){
@@ -83,7 +87,7 @@ function row(k,x){
 const list=(k,a,vide)=>a.length?a.map(x=>row(k,x)).join(''):`<p>${vide}</p>`;
 const add=(k,l)=>`<button class="b" onclick="edit('${k}')">${l}</button>`;
 function show(t){tab=t;pas=null;adding=false;moving=null;
- $('#n').innerHTML=Object.entries(TABS).map(([k,v])=>`<button class="${k===t?'on':''}" onclick="show('${k}')">${v}</button>`).join('');
+ $('#n').innerHTML=Object.entries(TABS).map(([k,v])=>`<button class="${k===t?'on':''}" onclick="show('${k}')"><i aria-hidden="true">${ICONES[k]}</i>${v}</button>`).join('');
  if(t==='p'){const a=[...D.i].sort((a,b)=>a.date.localeCompare(b.date));
   m.innerHTML=add('i','Nouvelle intervention')+agendaHTML()+'<h2>À venir</h2>'+list('i',a.filter(x=>x.etat==='Prévue'),'Aucune intervention prévue.')+'<h2>Réalisées</h2>'+list('i',a.filter(x=>x.etat!=='Prévue').reverse(),'Aucune pour le moment.')}
  if(t==='c')m.innerHTML=add('c','Nouveau client')+`<button class="b alt" onclick="ancienne()">Reprendre l’ancienne appli</button><button class="b alt" onclick="sauvegardes()">Sauvegarde</button>`+list('c',[...D.c].sort((a,b)=>a.nom.localeCompare(b.nom)),'Ajoutez votre premier client.');
@@ -481,7 +485,7 @@ async function pull(){const n=edits,R={};for(const t of TB){const{data,error}=aw
  for(const i of R.interventions)N.i.push({...i,client:i.client_id,date:i.date.slice(0,16),photos:await imgs(i.photos),sign:await img(i.signature_path)});
  for(const x of R.suivi)N.s.push({...x,client:x.client_id});
  if(edits!==n)return;D=N;const S=await rows();TB.forEach(t=>base[t]=Object.fromEntries(S[t].map(r=>[r.id,JSON.stringify(r)])));await persist();status('Enregistré en ligne')}
-function loginForm(msg){$('#n').innerHTML='';m.innerHTML=`<h2>Connexion</h2><p>${msg||''}</p><label>E-mail<input id="em" type="email" autocomplete="username"></label><label>Mot de passe<input id="pw" type="password" autocomplete="current-password"></label><button class="b" onclick="login()">Se connecter</button>`}
+function loginForm(msg){$('#n').innerHTML='';$('#ret').hidden=true;m.innerHTML=`<h2>Connexion</h2><p>${msg||''}</p><label>E-mail<input id="em" type="email" autocomplete="username"></label><label>Mot de passe<input id="pw" type="password" autocomplete="current-password"></label><button class="b" onclick="login()">Se connecter</button>`}
 async function login(){const{error}=await sb.auth.signInWithPassword({email:$('#em').value.trim(),password:$('#pw').value});if(error)loginForm('Connexion refusée. Vérifiez l’e-mail, le mot de passe et le réseau.');else boot()}
 const mem=(k,v)=>{try{return v===undefined?localStorage.getItem(k):localStorage.setItem(k,v)}catch(e){return null}};
 async function local(){AG=await kv('agenda-'+uid).catch(()=>null)||AG;const saved=await kv(uid).catch(()=>null);if(saved){D=saved.D;base=saved.base;dirty=saved.dirty}show('p')}
@@ -559,6 +563,15 @@ async function restaurer(el){const f=el.files[0];if(!f)return;
   const N=JSON.parse(JSON.stringify(D)),n=fusion(N.c,j.D.c)+fusion(N.i,j.D.i)+fusion(N.s,j.D.s)+fusion(N.k||=[],j.D.k);
   if(n){D=N;save()}sauvegardes(n?`${n} élément(s) restauré(s).`:'Rien à ajouter : tout est déjà présent.')}
  catch(e){console.error(e);sauvegardes('Ce fichier n’est pas une sauvegarde SGF valide.')}}
+let chemin=[];
+const majRetour=()=>{$('#ret').hidden=chemin.length<2};
+function suivre(nom,fn,cle){return function(...a){const k=cle?cle(a):nom;
+ if(nom==='show')chemin=[];else{chemin=chemin.filter(x=>x.nom!=='ficheContrat'&&x.nom!=='finish');const i=chemin.findIndex(x=>x.k===k);if(i>=0)chemin.length=i}
+ chemin.push({nom,k,refaire:()=>window[nom](...a)});majRetour();return fn.apply(this,a)}}
+show=suivre('show',show);edit=suivre('edit',edit,a=>'edit'+a[0]+a[1]);plan=suivre('plan',plan,a=>'plan'+a[0]);poste=suivre('poste',poste,a=>'poste'+a[1]);
+contrat=suivre('contrat',contrat,a=>'contrat'+a[0]);ficheContrat=suivre('ficheContrat',ficheContrat);finish=suivre('finish',finish);passReport=suivre('passReport',passReport,a=>'rapport'+a[1]);
+report=suivre('report',report);rdv=suivre('rdv',rdv);voirTournee=suivre('voirTournee',voirTournee);sauvegardes=suivre('sauvegardes',sauvegardes);ancienne=suivre('ancienne',ancienne);
+function retour(){chemin.pop();const x=chemin.pop();adding=false;moving=null;if(!x)return show(tab);x.refaire()}
 addEventListener('online',sync);setInterval(sync,30000);
 boot();
 </script></body></html>
