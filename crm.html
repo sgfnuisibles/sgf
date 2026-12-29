@@ -486,7 +486,7 @@ const faits=(c,id)=>(c.postes||[]).filter(p=>p.releves.some(r=>r.pas===id)).leng
 const boutonScan='<button class="gros scan" onclick="scanner()">📷 Scanner une étiquette</button>';
 function passBar(c,cid){const n=(c.postes||[]).length;
  if(pas)return `<p><b>Passage du ${fr(passage().date)} : ${faits(c,pas)} sur ${n} postes contrôlés</b> (en vert)</p>${boutonScan}<button class="b" onclick="finish('${cid}')">Terminer et faire signer</button><button class="b alt" onclick="pas=null;plan('${cid}')">Mettre en pause</button><button class="b alt suppr" onclick="otPassage(this,'${cid}','${pas}')">Supprimer ce passage</button>`;
- return `<button class="b" onclick="start('${cid}')">Démarrer un passage</button>`+(n?boutonScan:'')+[...(c.passages||[])].reverse().map(x=>`<div class="lp"><button class="row" onclick="${x.fini?'passReport':'resume'}('${cid}','${x.id}')"><b>Passage du ${fr(x.date)}</b><small>${x.fini?'Terminé, voir le rapport':'En cours, toucher pour reprendre'}</small></button><button class="poubelle" aria-label="Supprimer le passage du ${fr(x.date)}" onclick="otPassage(this,'${cid}','${x.id}')">🗑<small>Supprimer</small></button></div>`).join('')}
+ return `<button class="b" onclick="start('${cid}')">Démarrer un passage</button>`+(n?boutonScan:'')+[...(c.passages||[])].reverse().map(x=>`<div class="lp"><button class="row" onclick="${x.fini?'passReport':'resume'}('${cid}','${x.id}')"><b>Passage du ${fr(x.date)}</b><small>${x.fini?'Terminé, voir le rapport':'En cours, toucher pour reprendre'}${x.fini||x.envoye?marqueEnvoi(x):''}</small></button><button class="poubelle" aria-label="Supprimer le passage du ${fr(x.date)}" onclick="otPassage(this,'${cid}','${x.id}')">🗑<small>Supprimer</small></button></div>`).join('')}
 function otPassage(b,cid,id){if(b.classList.contains('poubelle')){if(!b.dataset.ok){b.dataset.ok=1;b.innerHTML='Confirmer ?';return}}else if(!confirme(b))return;const c=client(cid);
  for(const p of c.postes||[])p.releves=p.releves.filter(r=>r.pas!==id);c.passages=c.passages.filter(x=>x.id!==id);if(pas===id)pas=null;
  chemin=chemin.filter(x=>x.nom!=='passReport'&&x.nom!=='finish');save();plan(cid);bulle('Passage supprimé')}
@@ -498,7 +498,7 @@ function closePass(cid){const x=passage();m.querySelectorAll('[name]').forEach(e
 function passReport(cid,id){const c=client(cid);levels(c);const x=c.passages.find(y=>y.id===id);
  const l=c.postes.map(p=>({p,r:p.releves.find(r=>r.pas===id)}));
  const snap={postes:l.filter(o=>o.r).map(({p,r})=>({...p,releves:[r]}))};
- m.innerHTML=`<h2>Rapport de passage</h2><p>SGF Nuisibles, 06 84 73 52 42<br>${esc(c.nom)}, ${esc(c.adr)}<br>Passage du ${fr(x.date)}</p>`+plansHTML(c,snap)+
+ m.innerHTML=`<h2>Rapport de passage</h2><p>SGF Nuisibles, 06 84 73 52 42<br>${esc(c.nom)}, ${esc(c.adr)}<br>Passage du ${fr(x.date)}</p><div id="envoi">${marqueEnvoi(x)}</div>`+plansHTML(c,snap)+
  `<table>${l.map(({p,r})=>`<tr><td><b>${p.n}</b></td><td>${esc(p.type)} ${esc(p.loc)}</td><td>${r?[r.etat,r.action,r.conso&&r.conso+' %',r.appat,r.produit,r.substance,r.qte&&r.qte+' g',r.note,heureLue(r)].filter(Boolean).map(esc).join(', '):'Non contrôlé'}</td></tr>`).join('')}</table>`+(x.notes?`<p>${esc(x.notes)}</p>`:'')+(x.sign?`<p>Signature de ${esc(x.signataire)}</p><img src="${x.sign}" style="background:#fff;width:260px" alt="Signature">`:'')+l.map(({p})=>photosDu(p,x).map(f=>`<p>Poste ${p.n}</p><img src="${f}" alt="Photo du poste ${p.n}">`).join('')).join('')+`<br><button class="b" onclick="pdf('${cid}','${id}')">✉️ Envoyer au client (PDF)</button><button class="b alt suppr" onclick="otPassage(this,'${cid}','${id}')">Supprimer ce passage</button><button class="b alt" onclick="plan('${cid}')">Retour au plan</button>`;scrollTo(0,0)}
 function delPoste(b,cid,pid){if(!b.dataset.ok){b.dataset.ok=1;b.textContent='Toucher encore pour supprimer';return}const c=client(cid);c.postes=c.postes.filter(p=>p.id!==pid);save();plan(cid)}
 function postReport(c,day){levels(c);const l=(c.postes||[]).flatMap(p=>p.releves.filter(r=>r.date===day).map(r=>({p,r})));if(!l.length)return'';
@@ -519,6 +519,11 @@ async function resumeIA(b,cid){const msg=$('#iam'),zone=m.querySelector('[name=n
   zone.value=r.text.trim();msg.textContent='Relisez et corrigez avant de valider.'}
  catch(e){msg.textContent='Le texte n’a pas pu être rédigé. Réessayez dans un moment.'}
  b.disabled=false}
+// Trace d'envoi du rapport : posée après le partage réussi, ou à la main
+const quandEnvoye=x=>`✉️ Envoyé le ${fr(x.envoye.slice(0,10))} à ${x.envoye.slice(11)}`;
+const marqueEnvoi=x=>x.envoye?`<span style="display:block;font-weight:700;color:#1b7f4b">${quandEnvoye(x)}</span>`:String(x.id).startsWith('old-')?'':'<span style="display:block;font-weight:700;color:#b45309">Rapport pas encore envoyé</span>';
+function noteEnvoi(x,oui){const d=new Date();x.envoye=oui?today()+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'):'';save();
+ const e=$('#envoi');if(e)e.innerHTML=marqueEnvoi(x);const b=$('#marquer');if(b)b.textContent=oui?'Annuler la marque « Envoyé »':'✓ Marquer comme envoyé'}
 function boiteEnvoi(c,x,data,filename){$('#pdfbox')?.remove();const zone=document.createElement('div');zone.id='pdfbox';zone.className='carte';
  const sujet=`Rapport de passage SGF Nuisibles, ${c.nom}, ${fr(x.date)}`,n=faits(c,x.id);
  const texte=['Bonjour,','',`Veuillez trouver en pièce jointe le rapport de notre passage du ${fr(x.date)}.`,'',`Postes contrôlés : ${n}.`,...(x.notes?['',x.notes]:[]),'','Cordialement,','Christophe Pons','SGF Nuisibles','06 84 73 52 42','contact@sgfnuisibles.fr'].join('\n');
@@ -535,10 +540,10 @@ function boiteEnvoi(c,x,data,filename){$('#pdfbox')?.remove();const zone=documen
  const mailto=()=>`mailto:${encodeURIComponent(champ.value.trim()).replace('%40','@')}?subject=${encodeURIComponent(sujet)}&body=${encodeURIComponent(texte)}`;
  if(partage){aide.textContent='PDF joint : choisissez Mail, puis collez l’adresse dans « À » (copiée pour vous).';
   bouton('✉️ Envoyer avec le PDF joint','gros',()=>{const a=champ.value.trim();if(a)navigator.clipboard?.writeText(a).catch(()=>{});
-   navigator.share({files:[file],title:sujet,text:sujet+'\n\n'+texte}).catch(e=>{if(e.name!=='AbortError')alertBox('Partage impossible : '+e.message)})});
+   navigator.share({files:[file],title:sujet,text:sujet+'\n\n'+texte}).then(()=>{noteEnvoi(x,true);bulle('Envoi noté')}).catch(e=>{if(e.name!=='AbortError')alertBox('Partage impossible : '+e.message)})});
   bouton('Enregistrer le PDF','b alt',()=>navigator.share({files:[file]}).catch(()=>{}))}
  const l=lien('✉️ Destinataire rempli, PDF à joindre','#');l.onclick=()=>{l.href=mailto()};
- lien('Ouvrir le PDF',url,filename);m.prepend(zone);scrollTo(0,0)}
+ lien('Ouvrir le PDF',url,filename);bouton(x.envoye?'Annuler la marque « Envoyé »':'✓ Marquer comme envoyé','b alt',()=>noteEnvoi(x,!x.envoye));zone.lastChild.id='marquer';m.prepend(zone);scrollTo(0,0)}
 async function pdf(cid,id){try{
  const c=client(cid);levels(c);const x=c.passages.find(y=>y.id===id),d=new jspdf.jsPDF();let y=0;
  const T=(t,px,py,s=9,color=INK,bold,opt)=>{d.setFont('helvetica',bold?'bold':'normal');d.setFontSize(s);d.setTextColor(...color);d.text(t,px,py,opt)};
@@ -609,7 +614,7 @@ async function rows(){const R=Object.fromEntries(TB.map(t=>[t,[]])),ids=new Set(
   const full=i=>i&&(i.includes(':')?i:c.id+':'+i);
   if(c.plans||c.plan||c.postes)levels(c).forEach(l=>l.id=full(l.id));
   for(const l of c.plans||[])R.plans.push({id:l.id,client_id:c.id,nom:l.nom,image_path:await up(l.img)});
-  for(const x of c.passages||[])R.passages.push({...pick(x,'id date contrat intervenant notes signataire'),client_id:c.id,fini:!!x.fini,signature_path:await up(x.sign)});
+  for(const x of c.passages||[])R.passages.push({...pick(x,'id date contrat intervenant notes signataire envoye'),client_id:c.id,fini:!!x.fini,signature_path:await up(x.sign)});
   for(const p of c.postes||[]){p.niv=full(p.niv);R.postes.push({...pick(p,'id n x y type loc qr'),client_id:c.id,plan_id:p.niv});
    for(const r of p.releves){r.id||=crypto.randomUUID();const ph=[];for(const f of r.photos||[])ph.push(await up(f));
     R.releves.push({...pick(r,'id date etat action conso appat produit substance qte note scan'),poste_id:p.id,passage_id:r.pas||null,photos:ph})}}}
