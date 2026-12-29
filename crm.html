@@ -52,7 +52,7 @@ i.paye{background:#1b7f4b;border-color:#1b7f4b!important}i.att{background:#c96a0
 nav button i{display:block;font-style:normal;font-size:22px;line-height:1.2}nav button{padding-top:8px;padding-bottom:8px}main{padding-bottom:130px}
  header{padding:8px 14px}header h1{font-size:22px}
 .gros{display:block;width:100%;min-height:72px;margin:6px 0;padding:10px;border:0;border-radius:10px;background:#1b7f4b;color:#fff;font:700 20px Barlow,sans-serif}.gros small{display:block;font-weight:400;font-size:14px}
-.pm{padding-bottom:90px}.pm h2{margin:0}.pm .sous{margin:2px 0 8px;color:var(--mute)}.pm h3{margin:14px 0 6px;font-size:16px}
+.pm{padding-bottom:90px}.pm h2{margin:0}.pm .chez{margin:2px 0 0;font-weight:700;font-size:19px}.pm .sous{margin:2px 0 8px;color:var(--mute)}.pm h3{margin:14px 0 6px;font-size:16px}
 .ras{display:block;width:100%;min-height:76px;border:0;border-radius:10px;background:#1b7f4b;color:#fff;font:700 22px Barlow,sans-serif}.ras small{display:block;font-weight:400;font-size:13px}
 .grille{display:grid;grid-template-columns:1fr 1fr;gap:8px}.grille.cinq{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
 .ch{min-height:58px;padding:4px;border:2px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:600 16px Barlow,sans-serif}.ch.on{background:var(--hot);border-color:#14261f;color:#14261f;box-shadow:inset 0 0 0 2px #14261f}
@@ -252,7 +252,8 @@ function etiquettes(cid,pid){try{const c=client(cid),noms=Object.fromEntries(lev
   const q=qrcode(0,'M');q.addData(p.qr||codeDe(p));q.make();const n=q.getModuleCount(),u=30/n;d.setFillColor(0,0,0);
   for(let r=0;r<n;r++)for(let s=0;s<n;s++)if(q.isDark(r,s))d.rect(x+3+s*u,y+4+r*u,u+.02,u+.02,'F');
   const T=(t,dy,taille,gras)=>{d.setFont('helvetica',gras?'bold':'normal');d.setFontSize(taille);d.text(String(t),x+36,y+dy)};
-  T('SGF Nuisibles',9,9,1);T('Poste '+p.n,18,17,1);T(d.splitTextToSize(noms[p.niv]||'',25)[0]||'',23,8);T('06 84 73 52 42',29,8);T('Ne pas toucher',33.5,7)});
+  T('SGF Nuisibles',7,8);d.setFont('helvetica','bold');d.setFontSize(8.5);d.splitTextToSize(c.nom,25).slice(0,2).forEach((l,j)=>T(l,11.5+j*3.6,8.5,1));
+  T('Poste '+p.n,22.5,16,1);d.setFont('helvetica','normal');d.setFontSize(7.5);T(d.splitTextToSize(noms[p.niv]||'',25)[0]||'',26.5,7.5);T('06 84 73 52 42',31,7.5);T('Ne pas toucher',34.8,6.5)});
  pretPDF(d.output('blob'),`etiquettes-SGF-${c.nom.replace(/[^\p{L}\p{N}]+/gu,'-')}.pdf`,`${L.length} étiquette${L.length>1?'s':''} au format 63,5 × 38,1 mm (21 par feuille A4). Imprimez en « taille réelle », à 100 %.`)}
  catch(e){console.error(e);alertBox('Les étiquettes n’ont pas pu être créées : '+e.message)}}
 function pretPDF(data,nom,aide){$('#pdfbox')?.remove();const z=document.createElement('div');z.id='pdfbox';z.className='carte';z.innerHTML=`<p><b>Le PDF est prêt.</b></p><p>${esc(aide)}</p>`;
@@ -410,7 +411,7 @@ function choisit(b){const e=val(b.dataset.k);e.value=e.value===b.dataset.v?'':b.
 function ras(cid,pid){const p=client(cid).postes.find(q=>q.id===pid);val('etat').value='Sain';val('action').value='';val('conso').value=val('type').value==='Appât rongeurs'?'0':'';savePoste(cid,pid)}
 function poste(cid,pid){const p=client(cid).postes.find(q=>q.id===pid),r0=pas&&p.releves.find(r=>r.pas===pas),U=USUELLES[p.type]||USUELLES['Appât rongeurs'];
  const C=['0','25','50','75','100'];if(r0&&r0.conso!==''&&r0.conso!=null&&!C.includes(String(r0.conso)))C.push(String(r0.conso));
- m.innerHTML=`<div class="pm"><h2>Poste ${p.n}</h2><p class="sous">${esc(p.type)}${p.loc?', '+esc(p.loc):''}${r0?'<br><b>Déjà saisi pour ce passage</b>':''}${scanne?.pid===pid?'<br><b>📷 Étiquette scannée</b>':''}</p>
+ m.innerHTML=`<div class="pm"><h2>Poste ${p.n}</h2><p class="chez">${esc(client(cid).nom)}</p><p class="sous">${esc(p.type)}${p.loc?', '+esc(p.loc):''}${r0?'<br><b>Déjà saisi pour ce passage</b>':''}${scanne?.pid===pid?'<br><b>📷 Étiquette scannée</b>':''}</p>
  <button class="ras" onclick="ras('${cid}','${pid}')">✓ RAS, poste sain<small>Enregistre et revient au plan</small></button>
  <h3>Constat</h3><input type="hidden" name="etat"><div class="grille">${choix('etat',CONSTATS)}</div>
  <h3>Consommation</h3><input type="hidden" name="conso"><div class="grille cinq">${choix('conso',C,o=>o+' %')}</div>
