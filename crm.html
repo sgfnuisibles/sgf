@@ -245,6 +245,33 @@ function inconnue(cid){cid||=pas?pcid:'';const c=cid&&client(cid);
  (c?[...(c.postes||[])].sort((a,b)=>a.n-b.n).map(p=>`<button class="row" onclick="rattache('${c.id}','${p.id}')"><b>Poste ${p.n}, ${esc(p.type)}</b><small>${esc(p.loc)}</small></button>`).join('')+'<button class="b alt" onclick="pas=null;inconnue()">Autre client</button>'
   :D.c.filter(x=>x.postes?.length).map(x=>`<button class="row" onclick="inconnue('${x.id}')"><b>${esc(x.nom)}</b><small>${x.postes.length} postes</small></button>`).join('')||'<p>Aucun poste créé pour le moment.</p>');scrollTo(0,0)}
 function rattache(cid,pid){for(const c of D.c)for(const p of c.postes||[])if(p.qr===codeLu)p.qr='';client(cid).postes.find(p=>p.id===pid).qr=codeLu;if(save()){ouvrirScan(cid,pid);bulle('Étiquette rattachée')}}
+// Étiquette pour ruban Brother 24 mm : image de 18 mm de haut (zone imprimable)
+function dessinBrother(c,p){const H=512,pxmm=H/18,q=qrcode(0,'M');q.addData(p.qr||codeDe(p));q.make();
+ const n=q.getModuleCount(),u=Math.floor(H/n),Q=u*n,x0=Math.round(2*pxmm),xt=x0+Q+Math.round(2.5*pxmm),cv=document.createElement('canvas'),g=cv.getContext('2d');
+ const police=(t,gras)=>`${gras?'bold ':''}${t}px Helvetica, Arial, sans-serif`;
+ let nom=c.nom;g.font=police(92,1);const max=42*pxmm;if(g.measureText(nom).width>max){while(nom&&g.measureText(nom+'…').width>max)nom=nom.slice(0,-1);nom=nom.trim()+'…'}
+ const lignes=[[nom,92,1,98],['Poste '+p.n,170,1,268],['SGF Nuisibles',72,0,378],['06 84 73 52 42 · Ne pas toucher',68,0,470]];
+ cv.width=Math.ceil(xt+Math.max(...lignes.map(([t,taille,gras])=>(g.font=police(taille,gras),g.measureText(t).width)))+2*pxmm);cv.height=H;
+ g.fillStyle='#fff';g.fillRect(0,0,cv.width,H);g.fillStyle='#000';const y0=Math.floor((H-Q)/2);
+ for(let r=0;r<n;r++)for(let k=0;k<n;k++)if(q.isDark(r,k))g.fillRect(x0+k*u,y0+r*u,u,u);
+ for(const [t,taille,gras,y] of lignes){g.font=police(taille,gras);g.fillText(t,xt,y)}
+ return{cv,mm:cv.width/pxmm}}
+const nomFichier=t=>t.replace(/[^\p{L}\p{N}]+/gu,'-');
+function brother(cid,pid){try{const c=client(cid),p=c.postes.find(q=>q.id===pid),{cv,mm}=dessinBrother(c,p),url=cv.toDataURL('image/png'),nom=`etiquette-${nomFichier(c.nom)}-poste-${p.n}.png`;
+ $('#pdfbox')?.remove();const z=document.createElement('div');z.id='pdfbox';z.className='carte';
+ z.innerHTML=`<p><b>Étiquette Brother, poste ${p.n}</b></p><p>Ruban 24 mm, longueur environ ${Math.round(mm)} mm. Enregistrez l’image, puis insérez-la dans Design&amp;Print 2.</p><img src="${url}" alt="Aperçu de l’étiquette" style="width:100%;border:1px solid #999;background:#fff">`;
+ const file=new File([Uint8Array.from(atob(url.split(',')[1]),x=>x.charCodeAt(0))],nom,{type:'image/png'});
+ if(navigator.canShare&&navigator.canShare({files:[file]})){const b=document.createElement('button');b.className='gros';b.textContent='Enregistrer ou envoyer l’image';b.onclick=()=>navigator.share({files:[file]}).catch(()=>{});z.append(b)}
+ const a=document.createElement('a');a.className='b alt';a.style.display='inline-block';a.href=url;a.download=nom;a.textContent='Télécharger l’image';z.append(a);
+ const t=document.createElement('button');t.className='b alt';t.textContent='Essai sur papier (A4)';t.onclick=()=>{const d=new jspdf.jsPDF({unit:'mm',format:'a4'});
+  d.setFontSize(10);d.text('Essai en taille réelle : imprimez à 100 %, découpez sur le cadre (hauteur du ruban : 24 mm).',15,15);d.setDrawColor(150);d.rect(15,22,mm,24);d.addImage(url,'PNG',15,25,mm,18);
+  pretPDF(d.output('blob'),`essai-etiquette-poste-${p.n}.pdf`,'Imprimez en « taille réelle », à 100 %, sur votre imprimante habituelle.')};z.append(t);
+ m.prepend(z);scrollTo(0,0)}
+ catch(e){console.error(e);alertBox('L’étiquette n’a pas pu être créée : '+e.message)}}
+function brotherSerie(cid){try{const c=client(cid),ordre=levels(c).map(l=>l.id),L=[...c.postes].sort((a,b)=>ordre.indexOf(a.niv)-ordre.indexOf(b.niv)||a.n-b.n);if(!L.length){alertBox('Ajoutez d’abord des postes sur le plan.');return}
+ let d;for(const p of L){const{cv,mm}=dessinBrother(c,p),f=[mm,24];if(d)d.addPage(f,'l');else d=new jspdf.jsPDF({unit:'mm',format:f,orientation:'l'});d.addImage(cv.toDataURL('image/png'),'PNG',0,3,mm,18,undefined,'FAST')}
+ pretPDF(d.output('blob'),`brother-24mm-${nomFichier(c.nom)}.pdf`,`${L.length} étiquette${L.length>1?'s':''}, une par page. Depuis le Mac relié à la Brother : ruban 24 mm, taille réelle, option « Auto Cut ». Essayez d’abord avec 3 pages.`)}
+ catch(e){console.error(e);alertBox('Les étiquettes n’ont pas pu être créées : '+e.message)}}
 function etiquettes(cid,pid){try{const c=client(cid),noms=Object.fromEntries(levels(c).map(l=>[l.id,l.nom])),ordre=levels(c).map(l=>l.id);
  const L=c.postes.filter(p=>!pid||p.id===pid).sort((a,b)=>ordre.indexOf(a.niv)-ordre.indexOf(b.niv)||a.n-b.n);if(!L.length){alertBox('Ajoutez d’abord des postes sur le plan.');return}
  const d=new jspdf.jsPDF({unit:'mm',format:'a4'});
@@ -382,7 +409,7 @@ function plan(cid){const c=client(cid);c.postes=c.postes||[];const L=level(c);ni
  <div class="box"><div class="plan" id="pl" style="width:${zoom*100}%" onclick="tap(event,'${cid}')"><img src="${L.img}" alt="Plan du site">${pins(c,niv)}</div></div>
  <div class="bar"><button class="b alt" onclick="setZoom(-1)">Zoom −</button><button class="b alt" onclick="setZoom(1)">Zoom +</button>${pose?`<button class="b" onclick="valid('${cid}')">Valider</button><button class="b alt" onclick="adding=false;moving=null;plan('${cid}')">Annuler</button>`:`<button class="b" onclick="adding=true;plan('${cid}')">Ajouter un poste</button>`}</div>`:'<p>Ajoutez une photo ou une image du plan du site.</p>')+
  (pose?'':ici.map(p=>{const r=last(p);return `<button class="row" onclick="poste('${cid}','${p.id}')"><b>Poste ${p.n}, ${esc(p.type)}</b><small>${esc(p.loc)} ${r?fr(r.date)+' : '+esc(r.etat):'Aucun relevé'}</small></button>`}).join('')+
- (c.postes.length?`<button class="b alt" onclick="etiquettes('${cid}')">🏷️ Étiquettes QR à imprimer</button>`:'')+`<label>Nom de ce niveau<input value="${esc(L.nom)}" onchange="renameLevel('${cid}',this.value)"></label>`+(c.plans.length>1&&!ici.length?`<button class="b alt" onclick="delLevel('${cid}')">Supprimer ce niveau vide</button>`:'')+
+ (c.postes.length?`<button class="b alt" onclick="brotherSerie('${cid}')">🏷️ Étiquettes Brother (série)</button><button class="b alt" onclick="etiquettes('${cid}')">Étiquettes sur feuilles A4</button>`:'')+`<label>Nom de ce niveau<input value="${esc(L.nom)}" onchange="renameLevel('${cid}',this.value)"></label>`+(c.plans.length>1&&!ici.length?`<button class="b alt" onclick="delLevel('${cid}')">Supprimer ce niveau vide</button>`:'')+
  `<label>${L.img?'Remplacer':'Choisir'} le plan<input type="file" accept="image/*,application/pdf,.pdf" onchange="loadPlan(this,'${cid}')"></label><button class="b alt" onclick="edit('c','${cid}')">Retour à la fiche</button>`)}
 function setZoom(d){zoom=Math.min(4,Math.max(1,zoom+d));$('#pl').style.width=zoom*100+'%'}
 let doc=null;
@@ -419,7 +446,7 @@ function poste(cid,pid){const p=client(cid).postes.find(q=>q.id===pid),r0=pas&&p
  <details><summary>Autres actions</summary><div class="grille">${choix('action',ACTIONS.filter(a=>!U.includes(a)))}</div></details>
  <div id="ph"></div>${field(['note','Note'],'')}
  <details${p.releves.length?'':' open'}><summary>Détails du poste et de l’appât</summary>${field(['type','Type de matériel',Object.keys(USUELLES)],p.type)}${field(['loc','Emplacement'],p.loc)}${field(['date','Date','date'],today())}${EXTRA.map(f=>field(f,'')).join('')}</details>
- <button class="b alt" onclick="moving='${pid}';plan('${cid}')">Déplacer</button><button class="b alt" onclick="delPoste(this,'${cid}','${pid}')">Supprimer le poste</button><button class="b alt" onclick="etiquettes('${cid}','${pid}')">Imprimer son étiquette</button><h2>Historique</h2>`+
+ <button class="b alt" onclick="moving='${pid}';plan('${cid}')">Déplacer</button><button class="b alt" onclick="delPoste(this,'${cid}','${pid}')">Supprimer le poste</button><button class="b alt" onclick="brother('${cid}','${pid}')">🏷️ Étiquette Brother</button><button class="b alt" onclick="etiquettes('${cid}','${pid}')">Étiquette sur feuille A4</button><h2>Historique</h2>`+
  ([...p.releves].reverse().map(r=>`<div class="row"><b>${fr(r.date)} : ${esc(r.etat)}</b><small>${r.action?esc(r.action)+'. ':''}${r.conso?esc(r.conso)+' %. ':''}${esc(r.note)}${r.scan?'<br>'+heureLue(r):''}</small>${(r.photos||[]).map(f=>`<img src="${f}" style="width:90px" alt="Photo du poste">`).join(' ')}</div>`).join('')||'<p>Aucun relevé.</p>')+
  `<div class="barre"><label class="photo">📷 Photo<input type="file" accept="image/*" multiple data-max="6" onchange="addPhotos(this)"></label><button class="ok" onclick="savePoste('${cid}','${pid}')">Enregistrer</button></div></div>`;fill(p);marque();scrollTo(0,0)}
 function fill(p){const r=(pas&&p.releves.find(r=>r.pas===pas))||null;photos=[...(r&&r.photos||[])];drawPhotos();const l=last(p),v=r||(l&&(l.appat||l.produit)?l:D.def)||{},set=(k,x)=>m.querySelector(`[name=${k}]`).value=x||'';
