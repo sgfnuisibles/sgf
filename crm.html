@@ -263,7 +263,7 @@ function dessinBrother(c,p){const H=512,pxmm=H/18,q=qrcode(0,'M');q.addData(p.qr
 const nomFichier=t=>t.replace(/[^\p{L}\p{N}]+/gu,'-');
 function brother(cid,pid){try{const c=client(cid),p=c.postes.find(q=>q.id===pid),{cv,mm}=dessinBrother(c,p),url=cv.toDataURL('image/png'),nom=`etiquette-${nomFichier(c.nom)}-poste-${p.n}.png`;
  $('#pdfbox')?.remove();const z=document.createElement('div');z.id='pdfbox';z.className='carte';
- z.innerHTML=`<p><b>Étiquette Brother, poste ${p.n}</b></p><p>Ruban 24 mm, longueur environ ${Math.round(mm)} mm. Enregistrez l’image, puis insérez-la dans Design&amp;Print 2.</p><img src="${url}" alt="Aperçu de l’étiquette" style="width:100%;border:1px solid #999;background:#fff">`;
+ z.innerHTML=`<p><b>Étiquette Brother, poste ${p.n}</b></p><p>Ruban 24 mm, longueur environ ${Math.round(mm)} mm. Enregistrez l’image, puis insérez-la dans Design&amp;Print 2 (iPhone) ou P-touch Editor (Mac).</p><img src="${url}" alt="Aperçu de l’étiquette" style="width:100%;border:1px solid #999;background:#fff">`;
  const file=new File([Uint8Array.from(atob(url.split(',')[1]),x=>x.charCodeAt(0))],nom,{type:'image/png'});
  if(navigator.canShare&&navigator.canShare({files:[file]})){const b=document.createElement('button');b.className='gros';b.textContent='Enregistrer ou envoyer l’image';b.onclick=()=>navigator.share({files:[file]}).catch(()=>{});z.append(b)}
  const a=document.createElement('a');a.className='b alt';a.style.display='inline-block';a.href=url;a.download=nom;a.textContent='Télécharger l’image';z.append(a);
@@ -272,9 +272,19 @@ function brother(cid,pid){try{const c=client(cid),p=c.postes.find(q=>q.id===pid)
   pretPDF(d.output('blob'),`essai-etiquette-poste-${p.n}.pdf`,'Imprimez en « taille réelle », à 100 %, sur votre imprimante habituelle.')};z.append(t);
  m.prepend(z);scrollTo(0,0)}
  catch(e){console.error(e);alertBox('L’étiquette n’a pas pu être créée : '+e.message)}}
+// Série : longues bandes avec repères de coupe (480 mm au plus par image)
 function brotherSerie(cid){try{const c=client(cid),ordre=levels(c).map(l=>l.id),L=[...c.postes].sort((a,b)=>ordre.indexOf(a.niv)-ordre.indexOf(b.niv)||a.n-b.n);if(!L.length){alertBox('Ajoutez d’abord des postes sur le plan.');return}
- let d;for(const p of L){const{cv,mm}=dessinBrother(c,p),f=[mm,24];if(d)d.addPage(f,'l');else d=new jspdf.jsPDF({unit:'mm',format:f,orientation:'l'});d.addImage(cv.toDataURL('image/png'),'PNG',0,3,mm,18,undefined,'FAST')}
- pretPDF(d.output('blob'),`brother-24mm-${nomFichier(c.nom)}.pdf`,`${L.length} étiquette${L.length>1?'s':''}, une par page. Depuis le Mac relié à la Brother : ruban 24 mm, taille réelle, option « Auto Cut ». Essayez d’abord avec 3 pages.`)}
+ const pxmm=512/18,groupes=[[]];let long=0;
+ for(const p of L){const o=dessinBrother(c,p);if(groupes.at(-1).length&&long+o.mm>480){groupes.push([]);long=0}groupes.at(-1).push(o);long+=o.mm}
+ $('#pdfbox')?.remove();const z=document.createElement('div');z.id='pdfbox';z.className='carte';
+ z.innerHTML=`<p><b>${L.length} étiquette${L.length>1?'s':''} Brother, en ${groupes.length} bande${groupes.length>1?'s':''}</b></p><p>Ruban 24 mm. Insérez une bande à la fois dans P-touch Editor (Mac) ou Design&amp;Print 2 (iPhone), imprimez, puis coupez aux ciseaux sur les pointillés.</p>`;
+ const files=groupes.map((G,i)=>{const cv=document.createElement('canvas'),g=cv.getContext('2d');cv.width=G.reduce((t,o)=>t+o.cv.width,0);cv.height=512;let x=0;
+  G.forEach((o,j)=>{g.drawImage(o.cv,x,0);if(j){g.fillStyle='#000';for(let y=0;y<512;y+=48)g.fillRect(x-3,y,6,24)}x+=o.cv.width});
+  const url=cv.toDataURL('image/png'),nom=`bande-${nomFichier(c.nom)}-${i+1}.png`;
+  const d=document.createElement('div');d.innerHTML=`<p>Bande ${i+1} : ${G.length} étiquette${G.length>1?'s':''}, environ ${Math.round(x/pxmm/10)} cm</p><div style="overflow-x:auto;border:1px solid #999;background:#fff"><img src="${url}" alt="Bande ${i+1}" style="height:64px;max-width:none;display:block"></div><a class="b alt" style="display:inline-block" href="${url}" download="${nom}">Télécharger la bande ${i+1}</a>`;z.append(d);
+  return new File([Uint8Array.from(atob(url.split(',')[1]),k=>k.charCodeAt(0))],nom,{type:'image/png'})});
+ if(navigator.canShare&&navigator.canShare({files})){const b=document.createElement('button');b.className='gros';b.textContent=files.length>1?'Enregistrer ou envoyer les bandes':'Enregistrer ou envoyer la bande';b.onclick=()=>navigator.share({files}).catch(()=>{});z.children[1].after(b)}
+ m.prepend(z);scrollTo(0,0)}
  catch(e){console.error(e);alertBox('Les étiquettes n’ont pas pu être créées : '+e.message)}}
 function etiquettes(cid,pid){try{const c=client(cid),noms=Object.fromEntries(levels(c).map(l=>[l.id,l.nom])),ordre=levels(c).map(l=>l.id);
  const L=c.postes.filter(p=>!pid||p.id===pid).sort((a,b)=>ordre.indexOf(a.niv)-ordre.indexOf(b.niv)||a.n-b.n);if(!L.length){alertBox('Ajoutez d’abord des postes sur le plan.');return}
