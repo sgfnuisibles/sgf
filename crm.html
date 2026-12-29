@@ -410,7 +410,9 @@ const ico=t=>({'Appât rongeurs':'🐀','Piège mécanique':'🐭','Plaque englu
 const pins=(c,niv)=>(c.postes||[]).filter(p=>!niv||p.niv===niv).map(p=>`<button class="pin${pas&&p.releves.some(r=>r.pas===pas)?' done':hit(last(p))?' hit':''}" style="left:${p.x}%;top:${p.y}%">${ico(p.type)}<sup>${p.n}</sup></button>`).join('');
 let zoom=1,adding=false,ghost=null;
 let niv=null;
-function levels(c){if(!c.plans){c.plans=[{id:'n1',nom:'RDC',img:c.plan||''}];delete c.plan}(c.postes||[]).forEach(p=>p.niv=p.niv||c.plans[0].id);return c.plans}
+// Ordre de création : premier niveau, niveaux repris de l'ancienne appli, puis ceux ajoutés (identifiant = date de création)
+const rang=l=>{const k=String(l.id).split(':').pop();return k==='n1'?0:k.startsWith('old-l')?1+Number(k.slice(5)):parseInt(k,36)||0};
+function levels(c){if(!c.plans){c.plans=[{id:'n1',nom:'RDC',img:c.plan||''}];delete c.plan}c.plans.sort((a,b)=>rang(a)-rang(b));(c.postes||[]).forEach(p=>p.niv=p.niv||c.plans[0].id);return c.plans}
 const level=c=>levels(c).find(l=>l.id===niv)||c.plans[0];
 const plansHTML=(c,snap)=>levels(c).filter(l=>l.img).map(l=>`<h2>${esc(l.nom)}</h2><div class="plan"><img src="${l.img}" alt="Plan ${esc(l.nom)}">${pins(snap,l.id)}</div>`).join('');
 function tabs(c,cid){return `<div class="bar">${c.plans.map(l=>{const q=c.postes.filter(p=>p.niv===l.id);return `<button class="b${l.id===niv?'':' alt'}" onclick="niv='${l.id}';zoom=1;plan('${cid}')">${esc(l.nom)}${pas?` (${q.filter(p=>p.releves.some(r=>r.pas===pas)).length}/${q.length})`:''}</button>`}).join('')}<button class="b alt" onclick="addLevel('${cid}')">+ Niveau</button></div>`}
@@ -630,6 +632,7 @@ async function pull(){const n=edits,R={};for(const t of TB){const{data,error}=aw
  const img=p=>down(p,cache),imgs=a=>Promise.all((a||[]).map(img)),N={c:[],i:[],s:[],k:R.contrats};
  for(const c of R.clients){const mine=t=>R[t].filter(r=>r.client_id===c.id),o={...c,plans:[],postes:[],passages:[]};
   for(const l of mine('plans'))o.plans.push({id:l.id,nom:l.nom,path:l.image_path,img:await img(l.image_path)});
+  o.plans.sort((a,b)=>rang(a)-rang(b));
   if(!o.plans.length)delete o.plans;
   for(const x of mine('passages'))o.passages.push({...x,sign:await img(x.signature_path)});
   for(const p of mine('postes')){const releves=[];for(const r of R.releves.filter(r=>r.poste_id===p.id))releves.push({...r,pas:r.passage_id||null,photos:await imgs(r.photos)});releves.sort((a,b)=>a.date.localeCompare(b.date));o.postes.push({...p,niv:p.plan_id,releves})}
