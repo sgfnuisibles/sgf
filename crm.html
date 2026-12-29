@@ -247,11 +247,15 @@ function inconnue(cid){cid||=pas?pcid:'';const c=cid&&client(cid);
 function rattache(cid,pid){for(const c of D.c)for(const p of c.postes||[])if(p.qr===codeLu)p.qr='';client(cid).postes.find(p=>p.id===pid).qr=codeLu;if(save()){ouvrirScan(cid,pid);bulle('Étiquette rattachée')}}
 // Étiquette pour ruban Brother 24 mm : image de 18 mm de haut (zone imprimable)
 function dessinBrother(c,p){const H=512,pxmm=H/18,q=qrcode(0,'M');q.addData(p.qr||codeDe(p));q.make();
- const n=q.getModuleCount(),u=Math.floor(H/n),Q=u*n,x0=Math.round(2*pxmm),xt=x0+Q+Math.round(2.5*pxmm),cv=document.createElement('canvas'),g=cv.getContext('2d');
+ const n=q.getModuleCount(),u=Math.floor(H/n),Q=u*n,x0=Math.round(2*pxmm),xt=x0+Q+Math.round(2*pxmm),cv=document.createElement('canvas'),g=cv.getContext('2d');
  const police=(t,gras)=>`${gras?'bold ':''}${t}px Helvetica, Arial, sans-serif`;
- let nom=c.nom;g.font=police(92,1);const max=42*pxmm;if(g.measureText(nom).width>max){while(nom&&g.measureText(nom+'…').width>max)nom=nom.slice(0,-1);nom=nom.trim()+'…'}
- const lignes=[[nom,92,1,98],['Poste '+p.n,170,1,268],['SGF Nuisibles',72,0,378],['06 84 73 52 42 · Ne pas toucher',68,0,470]];
- cv.width=Math.ceil(xt+Math.max(...lignes.map(([t,taille,gras])=>(g.font=police(taille,gras),g.measureText(t).width)))+2*pxmm);cv.height=H;
+ // modèle compact : client sur 2 lignes au plus, poste, téléphone
+ g.font=police(80,1);const max=22*pxmm,large=t=>g.measureText(t).width;
+ const mots=c.nom.trim().split(/\s+/),noms=[''];
+ for(const w of mots){const i=noms.length-1,t=noms[i]?noms[i]+' '+w:w;if(!noms[i]||large(t)<=max)noms[i]=t;else if(i<1)noms.push(w);else noms[i]=t}
+ noms.forEach((t,i)=>{if(large(t)>max){while(t&&large(t+'…')>max)t=t.slice(0,-1);noms[i]=t.trim()+'…'}});
+ const lignes=[...noms.map((t,i)=>[t,80,1,noms.length>1?85+i*95:135]),['Poste '+p.n,120,1,350],['06 84 73 52 42',68,0,470]];
+ cv.width=Math.ceil(xt+Math.max(...lignes.map(([t,taille,gras])=>(g.font=police(taille,gras),g.measureText(t).width)))+1.5*pxmm);cv.height=H;
  g.fillStyle='#fff';g.fillRect(0,0,cv.width,H);g.fillStyle='#000';const y0=Math.floor((H-Q)/2);
  for(let r=0;r<n;r++)for(let k=0;k<n;k++)if(q.isDark(r,k))g.fillRect(x0+k*u,y0+r*u,u,u);
  for(const [t,taille,gras,y] of lignes){g.font=police(taille,gras);g.fillText(t,xt,y)}
