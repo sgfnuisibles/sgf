@@ -224,7 +224,9 @@ function choixPassage(){const L=[...D.c].sort((a,b)=>((b.postes||[]).length>0)-(
 let scanne=null,flux=null,codeLu='';
 const codeDe=p=>'SGF:'+p.id;
 // Nom personnalisé du poste (IR01, M01, S01…) ; à défaut son numéro
-const court=p=>p.nom||p.n,titre=p=>p.nom||'Poste '+p.n,ref=p=>p.nom||'P'+String(p.n).padStart(2,'0');
+// Sur le plan : le nom pour les monitorings (IR01, M01), sinon le numéro seul, même si le poste est nommé « Poste 3 »
+const numero=p=>+((p.nom||'').match(/^(?:poste\s*(?:n°)?\s*)?0*(\d+)$/i)?.[1]||p.n),suivi=p=>/^Monitoring/.test(p.type),
+ court=p=>suivi(p)&&p.nom?p.nom:numero(p),titre=p=>suivi(p)&&p.nom?p.nom:'Poste '+numero(p),ref=p=>suivi(p)&&p.nom?p.nom:'P'+String(numero(p)).padStart(2,'0');
 function trouve(code){const tous=D.c.flatMap(c=>(c.postes||[]).map(p=>({c,p})));return tous.find(x=>x.p.qr===code)||tous.find(x=>codeDe(x.p)===code)}
 const heureLue=r=>!r.scan?'':'Scanné sur place '+(r.scan.slice(0,10)===r.date?'':'le '+fr(r.scan.slice(0,10))+' ')+'à '+r.scan.slice(11);
 function fermeScan(){flux?.getTracks().forEach(t=>t.stop());flux=null;$('#scan')?.remove()}
