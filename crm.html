@@ -64,6 +64,8 @@ nav button i{display:block;font-style:normal;font-size:22px;line-height:1.2}nav 
 .gros.scan{background:#14261f;border:3px solid var(--hot)}
 #scan{position:fixed;inset:0;z-index:50;background:#000;color:#fff;display:flex;flex-direction:column;gap:10px;padding:calc(env(safe-area-inset-top,0px) + 14px) 14px calc(env(safe-area-inset-bottom,0px) + 14px);text-align:center}
 #scan video{flex:1;min-height:0;width:100%;object-fit:cover;border-radius:12px}#scan #smsg{margin:0;font-weight:700}#scan .b{margin:0;min-height:52px}#scan label.b{display:flex;align-items:center;justify-content:center;background:#fff;color:#000;border-radius:8px}#scan input{position:absolute;width:1px;height:1px;opacity:0}#scan button{margin-top:auto}
+button,.b,label.b,a.b{-webkit-tap-highlight-color:transparent;transition:transform .08s,filter .08s}
+button:active,.b:active,label.b:active,a.b:active{transform:scale(.95);filter:brightness(.82)}button:disabled{opacity:.65}
 .b.alt.suppr{color:var(--late);border-color:var(--late)}
 .lp{display:flex;align-items:stretch;gap:8px;margin-bottom:6px}.lp .row{flex:1;min-width:0;border:0}
 .poubelle{flex:none;width:88px;border:2px solid var(--late);border-radius:8px;background:var(--card);color:var(--late);font:600 20px Barlow,sans-serif}.poubelle small{display:block;font-size:12px}.poubelle[data-ok]{background:#b3261e;color:#fff;font-size:15px}
@@ -302,7 +304,13 @@ function pretPDF(data,nom,aide){$('#pdfbox')?.remove();const z=document.createEl
  if(navigator.canShare&&navigator.canShare({files:[file]})){const b=document.createElement('button');b.className='gros';b.textContent='Imprimer ou enregistrer';b.onclick=()=>navigator.share({files:[file]}).catch(()=>{});z.append(b)}
  const a=document.createElement('a');a.className='b alt';a.style.display='inline-block';a.href=URL.createObjectURL(data);a.download=nom;a.textContent='Ouvrir le PDF';z.append(a);m.prepend(z);scrollTo(0,0)}
 addEventListener('visibilitychange',()=>{if(document.hidden)fermeScan()});
-let AG=null,agMsg='';
+let AG=null,agMsg='',agEnCours=false;
+// Retour visible à l'appui, y compris quand l'écran ne change pas
+addEventListener('touchstart',()=>{},{passive:true}); // nécessaire à l'iPhone pour l'effet d'appui
+function allerAujourdhui(){choisir(today());bulle('Aujourd’hui, '+new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'}))}
+async function actualise(){if(agEnCours)return;agEnCours=true;majVue();
+ await Promise.all([majAgenda(),new Promise(r=>setTimeout(r,600))]);agEnCours=false;majVue();
+ if(agMsg)alertBox(agMsg);else bulle('Agenda actualisé à '+heure(Date.now()))}
 const heure=t=>new Date(t).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
 const jour=t=>t.length===10?t:new Date(t).toLocaleDateString('sv');
 let mois=null,choisi=null;
@@ -317,7 +325,7 @@ function agendaHTML(){choisi||=today();mois||=choisi.slice(0,7);const J=parJour(
  const liste=(J[choisi]||[]).map(({e,i})=>`<button class="row" onclick="rdv(${i})"><b>${e.debut.length===10?'Journée':heure(e.debut)} ${esc(e.titre)}</b><small>${esc(e.lieu)}</small></button>`).join('');
  return `<div id="ag"><h2>Mon agenda</h2>${agMsg?`<p>${esc(agMsg)}</p>`:''}<div class="mois"><button class="b alt" onclick="autreMois(-1)" aria-label="Mois précédent">‹</button><b>${new Date(an,mo-1,1).toLocaleDateString('fr-FR',{month:'long',year:'numeric'})}</b><button class="b alt" onclick="autreMois(1)" aria-label="Mois suivant">›</button></div><div class="cal">${cases}</div>
  <p><b>${new Date(choisi+'T12:00').toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'})}</b></p>${liste||'<p>Aucun rendez-vous ce jour.</p>'}${(J[choisi]||[]).length>1?`<button class="b" onclick="tournee('${choisi}')">Optimiser la tournée</button>`:''}
- <p><small>${AG?'Mis à jour le '+new Date(AG.maj).toLocaleString('fr-FR'):'Agenda pas encore chargé.'}</small></p><button class="b alt" onclick="choisir(today())">Aujourd’hui</button><button class="b alt" onclick="majAgenda()">Actualiser l’agenda</button></div><h2>Interventions</h2>`}
+ <p><small>${AG?'Mis à jour le '+new Date(AG.maj).toLocaleString('fr-FR'):'Agenda pas encore chargé.'}</small></p><button class="b alt" onclick="allerAujourdhui()">Aujourd’hui</button><button class="b alt" onclick="actualise()"${agEnCours?' disabled':''}>${agEnCours?'⏳ Actualisation…':'Actualiser l’agenda'}</button></div><h2>Interventions</h2>`}
 const majVue=()=>{const z=$('#ag');if(!z)return;const t=document.createElement('template');t.innerHTML=agendaHTML();z.replaceWith(t.content.firstChild)};
 function choisir(k){choisi=k;mois=k.slice(0,7);majVue()}
 function autreMois(n){const[a,b]=mois.split('-').map(Number);mois=iso(new Date(a,b-1+n,1,12)).slice(0,7);choisi=mois===today().slice(0,7)?today():mois+'-01';majVue()}
