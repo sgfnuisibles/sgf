@@ -384,11 +384,20 @@ function edit(k,id){
  if(k!=='c'&&!D.c.length){show('c');alertBox('Créez d’abord un client.');return}
  cur=D[k].find(x=>x.id===id)||{};photos=[...(cur.photos||[])];sign=cur.sign||'';
  m.innerHTML=F[k].map(f=>field(f,cur[f[0]]??(f[0]==='date'?today()+'T09:00':''))).join('')+
+ (k==='c'&&cur.id?contactsHTML(cur):'')+
  (k==='i'?`<label>Photos (3 au maximum)<input type="file" accept="image/*" multiple onchange="addPhotos(this)"></label><div id="ph"></div><label>Signature du client</label><canvas id="sg" width="600" height="300"></canvas><button class="b alt" onclick="clearSign()">Effacer la signature</button><br>`:'')+
  `<button class="b" onclick="keep('${k}')">Enregistrer</button><button class="b alt" onclick="show(tab)">Annuler</button>`+
  (cur.id?(k==='i'?`<button class="b alt" onclick="report('${cur.id}')">Voir le rapport</button>`:'')+(k==='c'?`<button class="b" onclick="zoom=1;plan('${cur.id}')">Plan, postes et passages</button>`:'')+`<button class="b alt" onclick="del('${k}',this)">Supprimer</button>`:'');
  if(k==='i'){drawPhotos();pad()}
  scrollTo(0,0)}
+// Contacts du client : appeler ou écrire d'un doigt
+function contactsHTML(c){return `<h2>Contacts</h2>${(c.contacts||[]).map((x,i)=>`<div class="carte"><b>${esc(x.nom)}</b>${x.fonction?`<br><small>${esc(x.fonction)}</small>`:''}<br>${x.tel?`<a class="b" style="display:inline-block;text-decoration:none" href="tel:${esc(x.tel.replace(/[^+\d]/g,''))}">📞 ${esc(x.tel)}</a>`:''}${x.mail?`<a class="b alt" style="display:inline-block;text-decoration:none;overflow-wrap:anywhere" href="mailto:${esc(x.mail)}">✉️ ${esc(x.mail)}</a>`:''}<br><button class="b alt" onclick="oteContact(this,'${c.id}',${i})">Retirer</button></div>`).join('')||'<p>Aucun contact.</p>'}
+ <details><summary>Ajouter un contact</summary>${[['cnom','Nom'],['cfonction','Fonction'],['ctel','Numéro','tel'],['cmail','E-mail','email']].map(([k,l,t])=>`<label>${l}<input id="${k}" type="${t||'text'}"></label>`).join('')}<button class="b" onclick="ajouteContact('${c.id}')">Ajouter</button></details>`}
+// ne pas perdre ce qui est en cours de saisie sur la fiche
+const gardeFiche=c=>m.querySelectorAll('[name]').forEach(e=>{if(e.name!=='nom'||e.value.trim())c[e.name]=e.value.trim()});
+function ajouteContact(id){const v=k=>$('#'+k).value.trim(),x={nom:v('cnom'),fonction:v('cfonction'),tel:v('ctel'),mail:v('cmail')};if(!x.nom){alertBox('Indiquez le nom du contact.');return}
+ const c=client(id);gardeFiche(c);c.contacts=[...(c.contacts||[]),x];if(save())edit('c',id)}
+function oteContact(b,id,i){if(!confirme(b))return;const c=client(id);gardeFiche(c);c.contacts=c.contacts.filter((_,j)=>j!==i);if(save())edit('c',id)}
 function keep(k){
  const o={...cur,id:cur.id||Date.now().toString(36)};
  m.querySelectorAll('[name]').forEach(e=>o[e.name]=e.value.trim());
@@ -632,12 +641,12 @@ async function up(data){if(!data)return null;const h=[...new Uint8Array(await cr
  if(!(base.files||={})[path]){const blob=await(await fetch(data)).blob(),{error}=await sb.storage.from(BK).upload(path,blob,{contentType:blob.type});if(error&&!/exist|duplicate/i.test(error.message))throw error;base.files[path]=1}return path}
 async function down(path,cache){if(!path)return'';if(cache[path])return cache[path];const{data,error}=await sb.storage.from(BK).download(path);if(error)throw error;return await new Promise(ok=>{const f=new FileReader();f.onload=()=>ok(f.result);f.readAsDataURL(data)})}
 async function rows(){const R=Object.fromEntries(TB.map(t=>[t,[]])),ids=new Set(D.c.map(c=>c.id));
- for(const c of D.c){R.clients.push(pick(c,'id nom tel mail adr note'));
+ for(const c of D.c){R.clients.push({...pick(c,'id nom tel mail adr note'),contacts:c.contacts||null});
   const full=i=>i&&(i.includes(':')?i:c.id+':'+i);
   if(c.plans||c.plan||c.postes)levels(c).forEach(l=>l.id=full(l.id));
   for(const l of c.plans||[])R.plans.push({id:l.id,client_id:c.id,nom:l.nom,image_path:await up(l.img)});
   for(const x of c.passages||[])R.passages.push({...pick(x,'id date contrat intervenant notes signataire envoye'),client_id:c.id,fini:!!x.fini,signature_path:await up(x.sign)});
-  for(const p of c.postes||[]){p.niv=full(p.niv);R.postes.push({...pick(p,'id n nom x y type loc qr'),client_id:c.id,plan_id:p.niv});
+  for(const p of c.postes||[]){p.niv=full(p.niv);R.postes.push({...pick(p,'id n x y type loc qr'),nom:p.nom??null,client_id:c.id,plan_id:p.niv});
    for(const r of p.releves){r.id||=crypto.randomUUID();const ph=[];for(const f of r.photos||[])ph.push(await up(f));
     R.releves.push({...pick(r,'id date etat action conso appat produit substance qte note scan'),poste_id:p.id,passage_id:r.pas||null,photos:ph})}}}
  for(const i of D.i.filter(i=>ids.has(i.client))){const ph=[];for(const f of i.photos||[])ph.push(await up(f));
